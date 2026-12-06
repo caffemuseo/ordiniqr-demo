@@ -815,6 +815,31 @@
       animation: pulseBadge 1.5s infinite;
     }
 
+    .waiter-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      font-weight: 900;
+      padding: 6px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    .waiter-status-pill.waiting {
+      background: rgba(251, 191, 36, 0.16);
+      border: 1.5px solid var(--accent);
+      color: var(--accent);
+    }
+    .waiter-status-pill.deliver {
+      background: #fde047;
+      border: 1.5px solid #ffffff;
+      color: #0b0e14;
+      box-shadow: 0 0 14px rgba(253, 224, 71, 0.55);
+      animation: pulseBadge 1.3s infinite;
+    }
+
     .paid-pill-badge {
       background: var(--green);
       color: #0b0e14;
@@ -1208,7 +1233,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v10)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v11)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -3408,14 +3433,20 @@
         .reverse()
         .map((ord) => {
           const isAnyReady = ord.statusCucina === "pronto" || ord.statusBar === "pronto";
+          const statusBadgeHtml = isAnyReady
+            ? `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`
+            : `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
           return `
             <div class="ticket-card ${isAnyReady ? "is-ready" : ""}">
-              <div class="ticket-top-row">
+              <div class="ticket-top-row" style="flex-wrap:wrap; gap:8px;">
                 <div class="ticket-table-line">
                   <span class="ticket-big-num">${ord.table}</span>
                   <span class="ticket-meta">tavolo • ${ord.time}${orderTag(ord)}</span>
                 </div>
-                ${readyByLabel(ord)}${isAnyReady ? `<span class="ready-pill-alert">🔔 DA RITIRARE!</span>` : ""}
+                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                  ${statusBadgeHtml}
+                  ${readyByLabel(ord)}
+                </div>
               </div>
               ${ord.items
                 .map((i) => {
