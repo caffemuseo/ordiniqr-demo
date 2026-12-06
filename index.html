@@ -1239,7 +1239,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v12)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v13)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -3440,12 +3440,12 @@
         .map((ord) => {
           const isCucinaDone = ord.statusCucina === "pronto" || ord.statusCucina === "consegnato";
           const isBarDone = ord.statusBar === "pronto" || ord.statusBar === "consegnato";
-          const isAnyReady = isCucinaDone || isBarDone;
+          const isAnyReady = (isCucinaDone || isBarDone) && !ord.deliveredByWaiter;
           const statusBadgeHtml = isAnyReady
             ? `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`
             : `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
           const bottomBtnClass = isAnyReady ? "btn-waiter-delivered pending-delivery" : "btn-waiter-delivered";
-          const bottomBtnText = isAnyReady ? "⏳ Ordine in attesa di consegna" : "✓ Ordine consegnato";
+          const bottomBtnText = isAnyReady ? "⏳ Ordine in attesa di consegna — Clicca per consegnare" : "✓ Ordine consegnato";
           return `
             <div class="ticket-card ${isAnyReady ? "is-ready" : ""}">
               <div class="ticket-top-row" style="flex-wrap:wrap; gap:8px;">
