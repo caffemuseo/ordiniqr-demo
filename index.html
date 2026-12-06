@@ -1357,7 +1357,7 @@
   <div class="staff-pin-overlay" id="staffPinOverlay">
     <div class="pin-card">
       <h2 style="font-size:1.45rem; font-weight:900; margin-bottom:6px;">Accesso Staff</h2>
-      <p style="color:var(--text-muted); font-size:0.9rem;">Digita da tastiera o tocca il PIN a 6 cifre del locale.</p>
+      <p style="color:var(--text-muted); font-size:0.9rem;">PIN a 6 cifre per <strong>Cucina, Bar e Camerieri</strong>.</p>
       <input
         type="password"
         id="staffPinKeyboardInput"
@@ -1392,6 +1392,11 @@
         <button class="pin-key" type="button" style="font-size:1.1rem; color:var(--accent);" onclick="backspacePinInput()">⌫</button>
       </div>
       <div id="pinErrorMsg" style="color:var(--red); font-weight:800; font-size:0.88rem; margin-top:14px; min-height:20px;"></div>
+      <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--card-border);">
+        <button type="button" onclick="openAdminFromPinScreen()" style="width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid var(--accent); background:rgba(251,191,36,0.12); color:var(--accent); font-size:0.95rem; font-weight:800; cursor:pointer;">
+          🔐 Accesso Admin (solo Password)
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1758,7 +1763,9 @@
         cloudRoot.__ordersLoaded = false;
         ordersSyncReady = false;
         if (validUser) {
-          markPinUnlockedLocally();
+          if (validUser.email === STAFF_EMAIL) {
+            markPinUnlockedLocally();
+          }
           const ordersRef = db.ref(ROOT + "/orders");
           const cb = (snap) => {
             cloudRoot.orders = snap.val() || {};
@@ -1967,18 +1974,20 @@
     // =========================================================================
     let currentPinBuffer = "";
     let pinUnlockInProgress = false;
+    let staffPinVerifiedInSession = false;
     const PIN_SESSION_KEY = "staff_unlocked_" + (demoCode || "live");
 
     function markPinUnlockedLocally() {
+      staffPinVerifiedInSession = true;
       try {
         sessionStorage.setItem(PIN_SESSION_KEY, "1");
-        localStorage.setItem(PIN_SESSION_KEY, "1");
       } catch (e) {}
     }
 
     function isPinUnlockedLocally() {
+      if (staffPinVerifiedInSession) return true;
       try {
-        return sessionStorage.getItem(PIN_SESSION_KEY) === "1" || localStorage.getItem(PIN_SESSION_KEY) === "1";
+        return sessionStorage.getItem(PIN_SESSION_KEY) === "1";
       } catch (e) {
         return false;
       }
@@ -1987,11 +1996,21 @@
     function isStaffAuthorized() {
       if (!useFirebase) return true;
       const u = firebase.auth().currentUser;
-      if (u && (u.email === STAFF_EMAIL || u.email === GESTORE_EMAIL)) {
+      if (!u) return false;
+      if (u.email === STAFF_EMAIL) {
         markPinUnlockedLocally();
         return true;
       }
+      if (u.email === GESTORE_EMAIL) {
+        // Se il gestore e' entrato solo con password senza PIN staff, il PIN resta richiesto per Cucina/Bar/Camerieri
+        return isPinUnlockedLocally();
+      }
       return false;
+    }
+
+    function openAdminFromPinScreen() {
+      document.getElementById("staffPinOverlay").classList.remove("open");
+      requestGestoreTab();
     }
 
     function focusPinKeyboardInput() {
@@ -2009,12 +2028,13 @@
     }
 
     function checkStaffPinGate() {
-      if (isClientQrSession || pinUnlockInProgress) {
-        document.getElementById("staffPinOverlay").classList.remove("open");
+      const overlay = document.getElementById("staffPinOverlay");
+      const pwdModalOpen = document.getElementById("pwdModal") && document.getElementById("pwdModal").classList.contains("open");
+      if (isClientQrSession || pinUnlockInProgress || pwdModalOpen || currentActiveTab === "gestore") {
+        overlay.classList.remove("open");
         return;
       }
       if (!authReady) return;
-      const overlay = document.getElementById("staffPinOverlay");
       if (!isStaffAuthorized()) {
         if (!overlay.classList.contains("open")) {
           currentPinBuffer = "";
@@ -2185,6 +2205,7 @@
       document.querySelectorAll(".view-section").forEach((s) => {
         s.classList.toggle("active", s.id === `view-${tabName}`);
       });
+      checkStaffPinGate();
       renderAllViews();
     }
 
@@ -2542,6 +2563,7 @@
 
     function closePwdModal() {
       document.getElementById("pwdModal").classList.remove("open");
+      checkStaffPinGate();
     }
 
     function verifyGestorePwd() {
@@ -2562,6 +2584,9 @@
 
     function logoutGestore() {
       gestoreUnlocked = false;
+      if (useFirebase && firebase.auth().currentUser && firebase.auth().currentUser.email === GESTORE_EMAIL) {
+        firebase.auth().signOut().catch(() => {});
+      }
       switchTab("cameriere");
       showToast("Sezione Admin bloccata");
     }
