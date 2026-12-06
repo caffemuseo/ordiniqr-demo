@@ -1356,26 +1356,39 @@
   <div class="staff-pin-overlay" id="staffPinOverlay">
     <div class="pin-card">
       <h2 style="font-size:1.45rem; font-weight:900; margin-bottom:6px;">Accesso Staff</h2>
-      <p style="color:var(--text-muted); font-size:0.9rem;">Inserisci il PIN del locale per accedere a ordini, cucina e bar.</p>
-      <div class="pin-dots" id="pinDotsContainer">
+      <p style="color:var(--text-muted); font-size:0.9rem;">Digita da tastiera o tocca il PIN a 6 cifre del locale.</p>
+      <input
+        type="password"
+        id="staffPinKeyboardInput"
+        inputmode="numeric"
+        maxlength="6"
+        autocomplete="one-time-code"
+        placeholder="••••••"
+        oninput="onPinKeyboardInput(this.value)"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();submitCurrentPin();}"
+        style="width:100%; margin:14px 0 6px; padding:14px; border-radius:14px; border:2px solid var(--accent); background:var(--bg); color:var(--text); font-size:1.6rem; font-weight:900; text-align:center; letter-spacing:8px;"
+      />
+      <div class="pin-dots" id="pinDotsContainer" style="margin:12px 0 18px;">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
       </div>
       <div class="pin-keypad">
-        <button class="pin-key" onclick="pressPinKey('1')">1</button>
-        <button class="pin-key" onclick="pressPinKey('2')">2</button>
-        <button class="pin-key" onclick="pressPinKey('3')">3</button>
-        <button class="pin-key" onclick="pressPinKey('4')">4</button>
-        <button class="pin-key" onclick="pressPinKey('5')">5</button>
-        <button class="pin-key" onclick="pressPinKey('6')">6</button>
-        <button class="pin-key" onclick="pressPinKey('7')">7</button>
-        <button class="pin-key" onclick="pressPinKey('8')">8</button>
-        <button class="pin-key" onclick="pressPinKey('9')">9</button>
-        <button class="pin-key" style="font-size:1rem; color:var(--red);" onclick="clearPinInput()">Canc</button>
-        <button class="pin-key" onclick="pressPinKey('0')">0</button>
-        <button class="pin-key" style="font-size:1.1rem; color:var(--accent);" onclick="backspacePinInput()">⌫</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('1')">1</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('2')">2</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('3')">3</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('4')">4</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('5')">5</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('6')">6</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('7')">7</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('8')">8</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('9')">9</button>
+        <button class="pin-key" type="button" style="font-size:1rem; color:var(--red);" onclick="clearPinInput()">Canc</button>
+        <button class="pin-key" type="button" onclick="pressPinKey('0')">0</button>
+        <button class="pin-key" type="button" style="font-size:1.1rem; color:var(--accent);" onclick="backspacePinInput()">⌫</button>
       </div>
       <div id="pinErrorMsg" style="color:var(--red); font-weight:800; font-size:0.88rem; margin-top:14px; min-height:20px;"></div>
     </div>
@@ -1733,7 +1746,9 @@
       firebase.auth().onAuthStateChanged((user) => {
         const validUser = user && (user.email === STAFF_EMAIL || user.email === GESTORE_EMAIL) ? user : null;
         if (user && !validUser) {
+          // Account di un'altra demo o sessione precedente: scollega quello vecchio prima di chiedere il nuovo PIN
           firebase.auth().signOut().catch(() => {});
+          return;
         }
         authReady = true;
         gestoreUnlocked = Boolean(validUser) && validUser.email === GESTORE_EMAIL;
@@ -1742,6 +1757,7 @@
         cloudRoot.__ordersLoaded = false;
         ordersSyncReady = false;
         if (validUser) {
+          markPinUnlockedLocally();
           const ordersRef = db.ref(ROOT + "/orders");
           const cb = (snap) => {
             cloudRoot.orders = snap.val() || {};
@@ -1941,16 +1957,42 @@
     document.addEventListener("visibilitychange", reacquireWakeLock);
 
     // =========================================================================
-    // LOGICA PIN STAFF
+    // LOGICA PIN STAFF (TASTIERA FISICA + TASTIERINO TOUCH + BLOCCO RIAPERTURE)
     // =========================================================================
     let currentPinBuffer = "";
-
     let pinUnlockInProgress = false;
+    const PIN_SESSION_KEY = "staff_unlocked_" + (demoCode || "live");
+
+    function markPinUnlockedLocally() {
+      try {
+        sessionStorage.setItem(PIN_SESSION_KEY, "1");
+        localStorage.setItem(PIN_SESSION_KEY, "1");
+      } catch (e) {}
+    }
+
+    function isPinUnlockedLocally() {
+      try {
+        return sessionStorage.getItem(PIN_SESSION_KEY) === "1" || localStorage.getItem(PIN_SESSION_KEY) === "1";
+      } catch (e) {
+        return false;
+      }
+    }
 
     function isStaffAuthorized() {
       if (!useFirebase) return true;
       const u = firebase.auth().currentUser;
-      return Boolean(u) && (u.email === STAFF_EMAIL || u.email === GESTORE_EMAIL);
+      if (u && (u.email === STAFF_EMAIL || u.email === GESTORE_EMAIL)) {
+        markPinUnlockedLocally();
+        return true;
+      }
+      return false;
+    }
+
+    function focusPinKeyboardInput() {
+      const inp = document.getElementById("staffPinKeyboardInput");
+      if (inp && document.getElementById("staffPinOverlay").classList.contains("open")) {
+        setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
+      }
     }
 
     function checkStaffPinGate() {
@@ -1963,12 +2005,21 @@
       if (!isStaffAuthorized()) {
         if (!overlay.classList.contains("open")) {
           currentPinBuffer = "";
-          updatePinDots();
+          syncPinInputsUI();
           overlay.classList.add("open");
+          focusPinKeyboardInput();
         }
       } else {
         overlay.classList.remove("open");
       }
+    }
+
+    function syncPinInputsUI() {
+      const inp = document.getElementById("staffPinKeyboardInput");
+      if (inp && inp.value !== currentPinBuffer) {
+        inp.value = currentPinBuffer;
+      }
+      updatePinDots();
     }
 
     function updatePinDots() {
@@ -1981,42 +2032,81 @@
       container.innerHTML = dotsHtml;
     }
 
+    function submitCurrentPin() {
+      if (pinUnlockInProgress || currentPinBuffer.length !== STAFF_PIN_LEN) return;
+      const pin = currentPinBuffer;
+      pinUnlockInProgress = true;
+      document.getElementById("pinErrorMsg").textContent = "Verifica PIN...";
+      firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL, pin).then(() => {
+        markPinUnlockedLocally();
+        pinUnlockInProgress = false;
+        currentPinBuffer = "";
+        syncPinInputsUI();
+        document.getElementById("pinErrorMsg").textContent = "";
+        document.getElementById("staffPinOverlay").classList.remove("open");
+        showToast("Accesso Staff sbloccato!");
+      }).catch((err) => {
+        pinUnlockInProgress = false;
+        document.getElementById("pinErrorMsg").textContent = "PIN errato, riprova.";
+        setTimeout(() => {
+          currentPinBuffer = "";
+          syncPinInputsUI();
+          focusPinKeyboardInput();
+        }, 450);
+      });
+    }
+
+    function onPinKeyboardInput(rawVal) {
+      const digitsOnly = String(rawVal || "").replace(/\D/g, "").slice(0, STAFF_PIN_LEN);
+      currentPinBuffer = digitsOnly;
+      document.getElementById("pinErrorMsg").textContent = "";
+      syncPinInputsUI();
+      if (currentPinBuffer.length === STAFF_PIN_LEN) {
+        submitCurrentPin();
+      }
+    }
+
     function pressPinKey(digit) {
-      if (currentPinBuffer.length >= STAFF_PIN_LEN) return;
+      if (pinUnlockInProgress || currentPinBuffer.length >= STAFF_PIN_LEN) return;
       currentPinBuffer += digit;
       document.getElementById("pinErrorMsg").textContent = "";
-      updatePinDots();
-
+      syncPinInputsUI();
       if (currentPinBuffer.length === STAFF_PIN_LEN) {
-        const pin = currentPinBuffer;
-        pinUnlockInProgress = true;
-        firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL, pin).then(() => {
-          pinUnlockInProgress = false;
-          currentPinBuffer = "";
-          updatePinDots();
-          document.getElementById("staffPinOverlay").classList.remove("open");
-          showToast("Accesso Staff sbloccato!");
-        }).catch(() => {
-          pinUnlockInProgress = false;
-          document.getElementById("pinErrorMsg").textContent = "PIN errato, riprova.";
-          setTimeout(() => {
-            currentPinBuffer = "";
-            updatePinDots();
-          }, 450);
-        });
+        submitCurrentPin();
       }
     }
 
     function clearPinInput() {
+      if (pinUnlockInProgress) return;
       currentPinBuffer = "";
       document.getElementById("pinErrorMsg").textContent = "";
-      updatePinDots();
+      syncPinInputsUI();
+      focusPinKeyboardInput();
     }
 
     function backspacePinInput() {
+      if (pinUnlockInProgress) return;
       currentPinBuffer = currentPinBuffer.slice(0, -1);
-      updatePinDots();
+      syncPinInputsUI();
+      focusPinKeyboardInput();
     }
+
+    // Intercetta i tasti fisici anche se il focus non e' dentro l'input
+    document.addEventListener("keydown", (e) => {
+      const overlay = document.getElementById("staffPinOverlay");
+      if (!overlay || !overlay.classList.contains("open")) return;
+      if (document.activeElement && document.activeElement.id === "staffPinKeyboardInput") return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        pressPinKey(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        backspacePinInput();
+      } else if (e.key === "Escape" || e.key === "Delete") {
+        e.preventDefault();
+        clearPinInput();
+      }
+    });
 
     function updateStaffPin() {
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
