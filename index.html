@@ -1169,7 +1169,7 @@
       <div class="client-table-col">
         <div class="client-table-text-wrap">
           <span class="lbl">Tavolo</span>
-          <span class="num" id="clientTableNum">12</span>
+          <span class="num" id="clientTableNum">1</span>
         </div>
         <div class="client-venue-name" id="clientVenueName"></div>
       </div>
@@ -1178,7 +1178,7 @@
     <div class="client-confirmed-box" id="clientConfirmedBox">
       <div class="confirmed-message">
         Ordine ricevuto!<br>
-        Lo portiamo al tavolo <span id="confirmedTableNum">12</span>.
+        Lo portiamo al tavolo <span id="confirmedTableNum">1</span>.
       </div>
       <p style="margin:10px 0 0; font-size:0.95rem; opacity:0.85;">Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.</p>
       <button class="btn-order-again" onclick="startAnotherOrder()">
@@ -1208,7 +1208,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v8)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v9)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1298,7 +1298,7 @@
   <section id="view-cucina" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Cucina</h1>
-      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+      <button class="btn-sound-test" onclick="unlockAudio(); playAlertSound('nuovo'); showToast('Audio attivo!');">🔔 Attiva / Prova Audio</button>
     </div>
     <div class="who-row"><select id="whoSel_cucina" class="input-dark" onchange="setWho('cucina', this.value)"></select></div>
     <div class="orders-feed" id="cucinaOrdersList"></div>
@@ -1308,7 +1308,7 @@
   <section id="view-bar" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Bar</h1>
-      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+      <button class="btn-sound-test" onclick="unlockAudio(); playAlertSound('nuovo'); showToast('Audio attivo!');">🔔 Attiva / Prova Audio</button>
     </div>
     <div class="who-row"><select id="whoSel_bar" class="input-dark" onchange="setWho('bar', this.value)"></select></div>
     <div class="orders-feed" id="barOrdersList"></div>
@@ -1318,7 +1318,7 @@
   <section id="view-cameriere" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Cameriere</h1>
-      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+      <button class="btn-sound-test" onclick="unlockAudio(); playAlertSound('nuovo'); showToast('Audio attivo!');">🔔 Attiva / Prova Audio</button>
     </div>
 
     <div class="who-row"><select id="whoSel_cameriere" class="input-dark" onchange="setWho('cameriere', this.value)"></select></div>
@@ -1491,7 +1491,7 @@
     }
 
     let appState = loadLocalState();
-    let clientTable = 12;
+    let clientTable = 1;
     let clientCart = {};
     let clientOrderingAgain = false;
     let waiterOrderMode = false;
@@ -1600,31 +1600,75 @@
       return normalized;
     }
 
+    let knownOrderSnapshots = null;
+
     function notifyOrderChanges(prevOrders, nextOrders) {
+      if (isClientQrSession) return;
+      if (!knownOrderSnapshots) {
+        knownOrderSnapshots = {};
+        nextOrders.forEach((o) => {
+          knownOrderSnapshots[o.id] = {
+            statusCucina: o.statusCucina || "none",
+            statusBar: o.statusBar || "none"
+          };
+        });
+        return;
+      }
+
       const tab = currentActiveTab;
-      if (!["cucina", "bar", "cameriere"].includes(tab)) return;
-      const prevById = {};
-      prevOrders.forEach((o) => { prevById[o.id] = o; });
       let beep = null;
       let msg = null;
+
       nextOrders.forEach((o) => {
-        const p = prevById[o.id];
-        const hasC = o.statusCucina && o.statusCucina !== "none";
-        const hasB = o.statusBar && o.statusBar !== "none";
-        if (!p) {
-          const relevant = tab === "cameriere" || (tab === "cucina" && hasC) || (tab === "bar" && hasB);
-          if (relevant && beep !== "pronto") { beep = "nuovo"; msg = `Nuovo ordine al Tavolo ${o.table}!`; }
-          return;
-        }
-        [["cucina", "statusCucina"], ["bar", "statusBar"]].forEach(([dept, key]) => {
-          if (o[key] === "pronto" && p[key] !== "pronto") {
-            beep = "pronto";
-            msg = `Tavolo ${o.table}: ${dept} pronto!`;
+        const prev = knownOrderSnapshots[o.id];
+        const curC = o.statusCucina || "none";
+        const curB = o.statusBar || "none";
+        const hasC = curC === "attesa" || curC === "pronto";
+        const hasB = curB === "attesa" || curB === "pronto";
+
+        if (!prev) {
+          // Nuovo ordine arrivato!
+          // Suona su Cucina (se ha piatti cucina), su Bar (se ha bevande bar),
+          // e su Cameriere / Riepilogo / Admin per ogni nuovo ordine.
+          const isStaffMonitorTab = !isClientQrSession && tab !== "cliente";
+          const relevant =
+            tab === "cameriere" ||
+            tab === "riepilogo" ||
+            (tab === "cucina" && hasC) ||
+            (tab === "bar" && hasB) ||
+            (isStaffMonitorTab && tab !== "cucina" && tab !== "bar");
+
+          if (relevant && beep !== "pronto") {
+            beep = "nuovo";
+            msg = `🔔 Nuovo ordine al Tavolo ${o.table}!`;
           }
-        });
+        } else {
+          if (curC === "pronto" && prev.statusCucina !== "pronto") {
+            beep = "pronto";
+            msg = `🔔 Tavolo ${o.table}: CUCINA PRONTA!`;
+          }
+          if (curB === "pronto" && prev.statusBar !== "pronto") {
+            beep = "pronto";
+            msg = `🔔 Tavolo ${o.table}: BAR PRONTO!`;
+          }
+        }
       });
+
+      // Aggiorna mappa degli ordini conosciuti
+      const nextMap = {};
+      nextOrders.forEach((o) => {
+        nextMap[o.id] = {
+          statusCucina: o.statusCucina || "none",
+          statusBar: o.statusBar || "none"
+        };
+      });
+      knownOrderSnapshots = nextMap;
+
       if (beep) {
         playAlertSound(beep);
+        if (navigator.vibrate) {
+          try { navigator.vibrate([250, 100, 250, 100, 350]); } catch (e) {}
+        }
         if (msg) showToast(msg);
       }
     }
@@ -1655,12 +1699,23 @@
       const prevOccJson = JSON.stringify(appState.occupiedTables);
       const nextOccJson = JSON.stringify(incomingOcc);
 
-      if (ordersSyncReady && prevOrdersJson !== nextOrdersJson) {
-        notifyOrderChanges(appState.orders, incomingOrders);
+      if (rootData.__ordersLoaded) {
+        if (!ordersSyncReady) {
+          // Prima sincronizzazione: memorizza lo stato iniziale senza suonare per vecchi ordini
+          knownOrderSnapshots = {};
+          incomingOrders.forEach((o) => {
+            knownOrderSnapshots[o.id] = {
+              statusCucina: o.statusCucina || "none",
+              statusBar: o.statusBar || "none"
+            };
+          });
+          ordersSyncReady = true;
+        } else if (prevOrdersJson !== nextOrdersJson) {
+          notifyOrderChanges(appState.orders, incomingOrders);
+        }
       }
 
       appState.orders = incomingOrders;
-      if (rootData.__ordersLoaded) ordersSyncReady = true;
       appState.occupiedTables = incomingOcc;
       hasReceivedInitialCloudSync = true;
       updateDbConnectionLed(true);
@@ -1805,6 +1860,7 @@
         cloudRoot.__staff = Boolean(validUser);
         cloudRoot.__ordersLoaded = false;
         ordersSyncReady = false;
+        knownOrderSnapshots = null;
         if (validUser) {
           if (validUser.email === STAFF_EMAIL) {
             markPinUnlockedLocally();
@@ -1959,16 +2015,23 @@
             osc.stop(now + offset + 0.36);
           });
         } else {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(660, now);
-          gain.gain.setValueAtTime(0.25, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + 0.31);
+          // Suono triplo ben udibile per arrivo nuovo ordine
+          [
+            { offset: 0, freq: 587.33 },
+            { offset: 0.16, freq: 783.99 },
+            { offset: 0.32, freq: 1046.50 }
+          ].forEach((note) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(note.freq, now + note.offset);
+            gain.gain.setValueAtTime(0.42, now + note.offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + note.offset + 0.28);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + note.offset);
+            osc.stop(now + note.offset + 0.29);
+          });
         }
       } catch (e) {}
     }
@@ -2232,7 +2295,7 @@
 
       if (tParam && tParam >= 1 && tParam <= 50) {
         isClientQrSession = true;
-        clientTable = tParam;
+        clientTable = Math.min(tParam, Math.max(1, appState.maxTables || 1));
         document.getElementById("topNav").style.display = "none";
         document.getElementById("clientDbLedWrap").style.display = "flex";
         switchTab("cliente");
@@ -2382,7 +2445,15 @@
     // =========================================================================
     // 1. LOGICA CLIENTE
     // =========================================================================
+    function ensureValidClientTable() {
+      const maxT = Math.max(1, parseInt(appState.maxTables, 10) || 1);
+      if (!clientTable || clientTable < 1 || clientTable > maxT) {
+        clientTable = 1;
+      }
+    }
+
     function renderClientView() {
+      ensureValidClientTable();
       document.getElementById("waiterOrderBanner").style.display = waiterOrderMode ? "flex" : "none";
       document.getElementById("clientTableNum").textContent = clientTable;
       document.getElementById("confirmedTableNum").textContent = clientTable;
@@ -2519,6 +2590,13 @@
       });
 
       if (items.length === 0 || isSendingOrder) return;
+      const maxT = Math.max(1, parseInt(appState.maxTables, 10) || 1);
+      if (clientTable < 1 || clientTable > maxT) {
+        alert(`Il tavolo ${clientTable} non esiste (tavoli attivi: da 1 a ${maxT}). Seleziona un tavolo valido.`);
+        clientTable = 1;
+        renderClientView();
+        return;
+      }
 
       const nameInput = document.getElementById("clientNameInput");
       const customerName = nameInput.value.trim().slice(0, 20);
