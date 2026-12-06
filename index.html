@@ -1,0 +1,3106 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0e14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Ordini Tavoli - Caffè Museo</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #141923;
+      --card-border: #232b3a;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #fbbf24;
+      --btn-cream: #f5f5f0;
+      --btn-cream-text: #0b0e14;
+      --green: #10b981;
+      --green-dark: #064e3b;
+      --red: #ef4444;
+      --red-dark: #450a0a;
+      --blue: #38bdf8;
+      --orange: #fb923c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding-bottom: 105px;
+    }
+
+    /* BARRA NAVIGAZIONE SUPERIORE */
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      background: #090c11;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 6px 8px;
+      gap: 4px;
+    }
+    .top-nav::-webkit-scrollbar { display: none; }
+
+    .nav-tab {
+      flex: 1;
+      min-width: 72px;
+      padding: 11px 8px;
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      transition: all 0.15s;
+      position: relative;
+    }
+
+    .nav-tab.active {
+      background: var(--accent);
+      color: #0b0e14;
+    }
+
+    .tab-badge-count {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      background: var(--red);
+      color: #ffffff;
+      vertical-align: middle;
+    }
+    .nav-tab.active .tab-badge-count {
+      background: #0b0e14;
+      color: var(--accent);
+    }
+
+    /* LED STATO CONNESSIONE DATABASE */
+    .db-led-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text-muted);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .db-led-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+      transition: all 0.25s ease;
+    }
+    .db-led-badge.online {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: var(--green);
+    }
+    .db-led-badge.online .db-led-dot {
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    .db-led-badge.offline {
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+    .db-led-badge.offline .db-led-dot {
+      background: var(--red);
+      box-shadow: 0 0 10px var(--red);
+    }
+    .client-db-led-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 4px;
+    }
+
+    /* TASTO SCHERMO SEMPRE ACCESO */
+    .btn-wakelock {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-wakelock.active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    /* SEZIONI PRINCIPALI */
+    .view-section {
+      display: none;
+      max-width: 650px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .view-section.active {
+      display: block;
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin: 22px 0 14px;
+      color: var(--text);
+    }
+    .section-heading::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 24px;
+      background-color: var(--accent);
+      border-radius: 3px;
+    }
+
+    /* BANNER CATEGORIA COLORATO NELLA PAGINA CLIENTE */
+    .client-cat-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 18px;
+      margin: 24px 0 12px;
+      border-radius: 14px;
+      font-size: 1.3rem;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      border-left: 6px solid transparent;
+    }
+    .client-cat-banner.cat-theme-0 {
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.24), rgba(251, 191, 36, 0.08));
+      border-left-color: #fbbf24;
+      color: #fde68a;
+    }
+    .client-cat-banner.cat-theme-1 {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.24), rgba(56, 189, 248, 0.08));
+      border-left-color: #38bdf8;
+      color: #bae6fd;
+    }
+    .client-cat-banner.cat-theme-2 {
+      background: linear-gradient(90deg, rgba(251, 146, 60, 0.24), rgba(251, 146, 60, 0.08));
+      border-left-color: #fb923c;
+      color: #fed7aa;
+    }
+    .client-cat-banner.cat-theme-3 {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.24), rgba(16, 185, 129, 0.08));
+      border-left-color: #10b981;
+      color: #a7f3d0;
+    }
+    .client-cat-banner.cat-theme-4 {
+      background: linear-gradient(90deg, rgba(192, 132, 252, 0.24), rgba(192, 132, 252, 0.08));
+      border-left-color: #c084fc;
+      color: #e9d5ff;
+    }
+
+    /* =========================================================================
+       1. VISTA CLIENTE
+       ========================================================================= */
+    .client-table-hero {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 0 12px;
+      cursor: pointer;
+    }
+    .client-logo-img {
+      max-height: 68px;
+      max-width: 110px;
+      object-fit: contain;
+      border-radius: 12px;
+      display: none;
+    }
+    .client-logo-img.has-logo {
+      display: block;
+    }
+    .client-table-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .client-venue-name {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+      margin-top: 2px;
+      display: none;
+    }
+    .client-venue-name.has-name {
+      display: block;
+    }
+
+    .client-table-text-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .client-table-hero .lbl {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .client-table-hero .num {
+      font-size: 4.2rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--accent);
+    }
+
+    .client-confirmed-box {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 48px 16px 24px;
+    }
+    .client-confirmed-box.visible {
+      display: flex;
+    }
+    .confirmed-message {
+      font-size: 1.85rem;
+      font-weight: 900;
+      line-height: 1.35;
+      color: var(--text);
+      margin-bottom: 36px;
+    }
+    .btn-order-again {
+      width: 100%;
+      max-width: 380px;
+      padding: 18px 24px;
+      border-radius: 16px;
+      border: none;
+      background: var(--accent);
+      color: #0b0e14;
+      font-size: 1.2rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .product-row-card {
+      background: var(--card);
+      border: 1.5px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      transition: all 0.18s ease;
+    }
+    .product-row-card.selected {
+      background: var(--accent);
+      border-color: #fde68a;
+      box-shadow: 0 6px 20px rgba(251, 191, 36, 0.28);
+    }
+
+    .prod-details .prod-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .product-row-card.selected .prod-title {
+      color: #0b0e14;
+      font-weight: 900;
+    }
+
+    .prod-details .prod-price {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .product-row-card.selected .prod-price {
+      color: #1e293b;
+      font-weight: 800;
+    }
+
+    .stepper-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn-step-minus {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: transparent;
+      border: 1.5px solid #2d3648;
+      color: var(--text-muted);
+      font-size: 1.5rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .product-row-card.selected .btn-step-minus {
+      background: rgba(11, 14, 20, 0.12);
+      border-color: #0b0e14;
+      color: #0b0e14;
+      font-weight: 900;
+    }
+
+    .step-count {
+      font-size: 1.35rem;
+      font-weight: 900;
+      min-width: 24px;
+      text-align: center;
+      color: var(--text);
+    }
+    .product-row-card.selected .step-count {
+      color: #0b0e14;
+    }
+
+    .btn-step-plus {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--btn-cream);
+      border: none;
+      color: var(--btn-cream-text);
+      font-size: 1.5rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .product-row-card.selected .btn-step-plus {
+      background: #0b0e14;
+      color: var(--accent);
+    }
+
+    .client-bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 150;
+      background: #0b0e14;
+      border-top: 1px solid var(--card-border);
+      padding: 12px 18px;
+      display: none;
+    }
+    .client-bottom-bar.visible {
+      display: block;
+    }
+    .client-bottom-inner {
+      max-width: 650px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .total-box .tot-lbl {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .total-box .tot-val {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .btn-send-order {
+      flex: 1;
+      max-width: 240px;
+      padding: 16px 20px;
+      border-radius: 14px;
+      border: none;
+      background: #5c491d;
+      color: #1c1917;
+      font-size: 1.15rem;
+      font-weight: 800;
+      cursor: not-allowed;
+      transition: all 0.2s;
+    }
+    .btn-send-order.ready {
+      background: var(--accent);
+      color: #0b0e14;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       2. VISTA GESTORE / ADMIN
+       ========================================================================= */
+    .page-big-title {
+      font-size: 2rem;
+      font-weight: 900;
+      margin: 4px 0 16px;
+    }
+
+    .table-counter-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin: 12px 0;
+    }
+    .big-num-display {
+      font-size: 2.6rem;
+      font-weight: 900;
+      min-width: 56px;
+      text-align: center;
+    }
+    .helper-text {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 18px;
+    }
+
+    .qr-mode-card {
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 12px;
+      border: 1.5px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .qr-mode-card.selected {
+      background: var(--btn-cream);
+      color: var(--btn-cream-text);
+      border-color: var(--btn-cream);
+    }
+    .qr-mode-card h3 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .qr-mode-card p {
+      font-size: 0.92rem;
+      opacity: 0.85;
+    }
+
+    .admin-box {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .logo-upload-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .logo-preview-box {
+      width: 72px;
+      height: 72px;
+      border-radius: 14px;
+      border: 1.5px dashed var(--card-border);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .logo-preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .qr-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .qr-print-card {
+      background: #ffffff;
+      color: #0b0e14;
+      border-radius: 14px;
+      padding: 14px 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border: 2px solid #e2e8f0;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .qr-print-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .qr-print-logo {
+      max-height: 30px;
+      max-width: 55px;
+      object-fit: contain;
+    }
+    .qr-print-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #0b0e14;
+    }
+    .qr-canvas-holder {
+      padding: 6px;
+      background: #ffffff;
+      border-radius: 8px;
+    }
+    .qr-print-sub {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #475569;
+      margin-top: 6px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .form-full {
+      grid-column: 1 / -1;
+    }
+    .input-dark {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+    .btn-primary-full {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #0b0e14;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .admin-prod-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--card-border);
+      gap: 8px;
+    }
+    .admin-prod-item:last-child { border-bottom: none; }
+
+    .badge-dept {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .badge-bar { background: rgba(56, 189, 248, 0.2); color: var(--blue); }
+    .badge-cucina { background: rgba(251, 146, 60, 0.2); color: var(--orange); }
+
+    .btn-del {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       3. VISTE CUCINA, BAR, CAMERIERE E RIEPILOGO
+       ========================================================================= */
+    .dept-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .btn-sound-test {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .orders-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .ticket-card {
+      background: var(--card);
+      border: 1.5px solid var(--card-border);
+      border-top: 6px solid var(--accent);
+      border-radius: 18px;
+      padding: 18px;
+      transition: all 0.25s ease;
+    }
+
+    .ticket-card.is-ready {
+      background: var(--red-dark);
+      border-color: var(--red);
+      border-top-color: var(--red);
+      box-shadow: 0 0 24px rgba(239, 68, 68, 0.35);
+    }
+
+    .ticket-card.is-paid {
+      background: var(--green-dark);
+      border-color: var(--green);
+      border-top-color: var(--green);
+    }
+
+    .ticket-card.is-unpaid {
+      background: var(--red-dark);
+      border-color: var(--red);
+      border-top-color: var(--red);
+    }
+
+    .ticket-top-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .ticket-table-line {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .ticket-big-num {
+      font-size: 3rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--text);
+    }
+    .ticket-meta {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .ticket-card.is-ready .ticket-meta,
+    .ticket-card.is-unpaid .ticket-meta {
+      color: #fca5a5;
+    }
+    .ticket-card.is-paid .ticket-meta {
+      color: #a7f3d0;
+    }
+
+    .ready-pill-alert {
+      background: var(--red);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      animation: pulseBadge 1.5s infinite;
+    }
+
+    .paid-pill-badge {
+      background: var(--green);
+      color: #0b0e14;
+      font-size: 0.8rem;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .unpaid-pill-badge {
+      background: var(--red);
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    @keyframes pulseBadge {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .ticket-prod-block {
+      margin-bottom: 16px;
+    }
+    .ticket-prod-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .progress-squares-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .prog-square {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      border: 2px solid #334155;
+      background: rgba(15, 23, 42, 0.5);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 1.1rem;
+      color: transparent;
+    }
+    .prog-square.done {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b0e14;
+    }
+    .ticket-card.is-ready .prog-square.done {
+      background: var(--red);
+      border-color: #fca5a5;
+      color: #ffffff;
+    }
+
+    .btn-ticket-action {
+      margin-top: 8px;
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: #0b0e14;
+      font-weight: 900;
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+    .ticket-card.is-ready .btn-ticket-action {
+      background: var(--red);
+      color: #ffffff;
+    }
+
+    .btn-waiter-delivered {
+      margin-top: 12px;
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: none;
+      background: var(--green);
+      color: #0b0e14;
+      font-weight: 900;
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+
+    .waiter-tables-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .w-table-box {
+      padding: 12px 4px;
+      border-radius: 10px;
+      text-align: center;
+      font-weight: 900;
+      font-size: 1.15rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .w-table-box.libero {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: var(--green);
+    }
+    .w-table-box.occupato {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+    .w-table-sub {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .summary-kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .kpi-card.red-border { border-color: var(--red); }
+    .kpi-card.green-border { border-color: var(--green); }
+    .kpi-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 900;
+      margin-top: 4px;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .filter-pill {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text-muted);
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .filter-pill.active {
+      background: var(--accent);
+      color: #0b0e14;
+      border-color: var(--accent);
+    }
+
+    /* MODALI */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 300;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 22px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .toast {
+      position: fixed;
+      top: 65px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--green);
+      color: #0b0e14;
+      font-weight: 800;
+      padding: 12px 22px;
+      border-radius: 12px;
+      z-index: 400;
+      display: none;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+      text-align: center;
+    }
+
+    /* SCHERMATA PIN STAFF */
+    .staff-pin-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 500;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .staff-pin-overlay.open {
+      display: flex;
+    }
+    .pin-card {
+      background: var(--card);
+      border: 1.5px solid var(--card-border);
+      border-radius: 22px;
+      padding: 28px 22px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .pin-dots {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin: 20px 0 24px;
+    }
+    .pin-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: transparent;
+      transition: all 0.15s;
+    }
+    .pin-dot.filled {
+      background: var(--accent);
+    }
+    .pin-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .pin-key {
+      padding: 16px 0;
+      border-radius: 14px;
+      border: 1px solid var(--card-border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1.4rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .pin-key:active {
+      background: var(--accent);
+      color: #0b0e14;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+      }
+      .top-nav,
+      .no-print,
+      #view-cliente,
+      #view-cucina,
+      #view-bar,
+      #view-cameriere,
+      #view-riepilogo,
+      .client-bottom-bar {
+        display: none !important;
+      }
+      #view-gestore {
+        display: block !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      .qr-cards-grid {
+        grid-template-columns: repeat(3, 1fr) !important;
+        gap: 14px !important;
+      }
+      .qr-print-card {
+        border: 2px solid #000000 !important;
+        padding: 16px 10px !important;
+      }
+    }
+  .who-row { margin: 0 0 14px; }
+    .who-row select { max-width: 380px; }
+  </style>
+</head>
+<body>
+<div id="demoBanner" style="display:none; position:sticky; top:0; z-index:9999; background:#f5b700; color:#111; text-align:center; font-weight:800; padding:6px 10px; font-size:0.9rem;"></div>
+<div id="demoExpiredOverlay" style="display:none; position:fixed; inset:0; z-index:10000; background:rgba(8,10,20,0.96); color:#fff; align-items:center; justify-content:center; text-align:center; padding:24px;"><div><div style="font-size:2.2rem; margin-bottom:12px;">⏳</div><div id="demoExpiredMsg" style="font-size:1.3rem; font-weight:800; line-height:1.4;"></div></div></div>
+
+  <!-- BARRA DI NAVIGAZIONE -->
+  <nav class="top-nav" id="topNav">
+    <button class="nav-tab" data-tab="gestore" onclick="requestGestoreTab()">Admin</button>
+    <button class="nav-tab active" data-tab="cliente" onclick="switchTab('cliente')">Cliente</button>
+    <button class="nav-tab" data-tab="cucina" onclick="switchTab('cucina')">Cucina<span class="tab-badge-count" id="badgeCucina" style="display:none;">0</span></button>
+    <button class="nav-tab" data-tab="bar" onclick="switchTab('bar')">Bar<span class="tab-badge-count" id="badgeBar" style="display:none;">0</span></button>
+    <button class="nav-tab" data-tab="cameriere" onclick="switchTab('cameriere')">Cameriere<span class="tab-badge-count" id="badgeCameriere" style="display:none;">0</span></button>
+    <button class="nav-tab" data-tab="riepilogo" onclick="switchTab('riepilogo')">Riepilogo</button>
+    <div class="db-led-badge offline" id="staffDbLed" onclick="forceCloudRefresh()" title="Tocca per aggiornare subito">
+      <span class="db-led-dot"></span>
+      <span id="staffDbLedText">Offline</span>
+    </div>
+    <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
+      ☀️ Schermo ON
+    </button>
+  </nav>
+
+  <!-- 1. PAGINA CLIENTE -->
+  <section id="view-cliente" class="view-section active">
+    <div class="client-db-led-wrap" id="clientDbLedWrap" style="display:none;">
+      <div class="db-led-badge offline" id="clientDbLed" onclick="forceCloudRefresh()">
+        <span class="db-led-dot"></span>
+        <span id="clientDbLedText">Offline</span>
+      </div>
+    </div>
+    <div id="waiterOrderBanner" style="display:none; background:var(--accent); color:#111; padding:10px 14px; font-weight:800; align-items:center; justify-content:space-between; gap:10px;">
+      <span>👤 Ordine preso dal cameriere</span>
+      <button onclick="cancelWaiterOrder()" style="background:#111; color:#fff; border:none; border-radius:8px; padding:8px 12px; font-weight:800; cursor:pointer;">← Torna ai tavoli</button>
+    </div>
+    <div class="client-table-hero" onclick="openClientTableSelector()" title="Tocca per cambiare tavolo (se consentito)">
+      <img id="clientLogoImg" class="client-logo-img" alt="Logo locale" />
+      <div class="client-table-col">
+        <div class="client-table-text-wrap">
+          <span class="lbl">Tavolo</span>
+          <span class="num" id="clientTableNum">12</span>
+        </div>
+        <div class="client-venue-name" id="clientVenueName"></div>
+      </div>
+    </div>
+
+    <div class="client-confirmed-box" id="clientConfirmedBox">
+      <div class="confirmed-message">
+        Ordine ricevuto!<br>
+        Lo portiamo al tavolo <span id="confirmedTableNum">12</span>.
+      </div>
+      <p style="margin:10px 0 0; font-size:0.95rem; opacity:0.85;">Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.</p>
+      <button class="btn-order-again" onclick="startAnotherOrder()">
+        Invia un altro ordine
+      </button>
+    </div>
+
+    <div id="clientNameRow" style="padding:12px 16px 0;">
+      <input type="text" id="clientNameInput" class="input-dark" maxlength="20" placeholder="Il tuo nome (obbligatorio)" autocomplete="given-name" />
+    </div>
+    <div id="clientCatalogContainer"></div>
+  </section>
+
+  <!-- BARRA FISSA IN BASSO PER IL CLIENTE -->
+  <div class="client-bottom-bar visible" id="clientBottomBar">
+    <div class="client-bottom-inner">
+      <div class="total-box">
+        <div class="tot-lbl">Totale</div>
+        <div class="tot-val" id="clientTotalText">0,00 €</div>
+      </div>
+      <button class="btn-send-order" id="btnSendOrder" onclick="submitClientOrder()" disabled>
+        Invia ordine
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. PAGINA ADMIN -->
+  <section id="view-gestore" class="view-section">
+    <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
+      <h1 class="page-big-title">Admin</h1>
+      <button class="btn-del" onclick="logoutGestore()">Blocca</button>
+    </div>
+
+    <div class="section-heading no-print">Nome del locale (visibile sotto il tavolo)</div>
+    <div class="admin-box no-print">
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="venueNameInput" class="input-dark" placeholder="Es. Caffè Museo" />
+        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="saveVenueName()">Salva</button>
+      </div>
+    </div>
+
+    <div class="section-heading no-print">Logo del locale (visibile accanto al tavolo)</div>
+    <div class="admin-box no-print">
+      <div class="logo-upload-row">
+        <div class="logo-preview-box" id="gestoreLogoPreview">Nessun logo</div>
+        <div style="flex:1; min-width:190px;">
+          <input type="file" id="logoFileInput" accept="image/*" style="display:none;" onchange="handleLogoUpload(event)" />
+          <button class="btn-primary-full" style="margin-bottom:8px;" onclick="document.getElementById('logoFileInput').click()">
+            📷 Aggiungi / Cambia Logo
+          </button>
+          <button class="btn-del" id="btnRemoveLogo" style="width:100%; display:none;" onclick="removeLogo()">
+            Rimuovi Logo
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-heading no-print">Numero di tavoli</div>
+    <div class="table-counter-row no-print">
+      <button class="btn-step-minus" onclick="changeMaxTables(-1)">−</button>
+      <span class="big-num-display" id="gestoreMaxTables">20</span>
+      <button class="btn-step-plus" onclick="changeMaxTables(1)">+</button>
+    </div>
+    <p class="helper-text no-print">Solo il gestore cambia il numero dei tavoli (fino a 50).</p>
+
+    <div class="section-heading no-print">Come entra il cliente</div>
+    <div class="qr-mode-card selected no-print" id="modePerTable" onclick="setQrMode('per_table')">
+      <h3>Un QR per ogni tavolo</h3>
+      <p>Il numero è già nel QR: nessun errore possibile.</p>
+    </div>
+    <div class="qr-mode-card no-print" id="modeSingleQr" onclick="setQrMode('single_qr')">
+      <h3>Un solo QR, il cliente scrive il numero</h3>
+      <p>Più semplice da stampare, ma si può sbagliare tavolo.</p>
+    </div>
+
+    <div class="section-heading no-print">Stampa QR Code dei tavoli</div>
+    <div class="admin-box">
+      <div class="no-print">
+        <label style="font-size:0.85rem; color:var(--text-muted); font-weight:700; display:block; margin-bottom:6px;">
+          Indirizzo sito pubblicato:
+        </label>
+        <input type="text" id="publishedSiteUrlInput" class="input-dark" style="margin-bottom:10px;" oninput="renderQrCodesGrid()" />
+        <button class="btn-primary-full" style="background:var(--green);" onclick="window.print()">
+          🖨️ Stampa tutti i QR Code (o Salva PDF)
+        </button>
+      </div>
+      <div class="qr-cards-grid" id="qrCodesGrid"></div>
+    </div>
+
+    <div class="section-heading no-print">Categorie e prodotti</div>
+    <div class="admin-box no-print">
+      <div class="form-grid">
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <select id="newProdCatSel" class="input-dark" onchange="onCatSelChange()"></select>
+          <input type="text" id="newProdCat" class="input-dark" placeholder="Nome nuova categoria" style="display:none;" />
+        </div>
+        <select id="newProdDept" class="input-dark">
+          <option value="bar">Reparto: BAR</option>
+          <option value="cucina">Reparto: CUCINA</option>
+        </select>
+        <input type="text" id="newProdName" class="input-dark form-full" placeholder="Nome prodotto (es. Espresso)" />
+        <input type="number" step="0.10" id="newProdPrice" class="input-dark form-full" placeholder="Prezzo € (es. 1.20)" />
+      </div>
+      <button class="btn-primary-full" onclick="addNewProduct()">+ Aggiungi Prodotto</button>
+    </div>
+
+    <div class="admin-box no-print" id="gestoreProductsList"></div>
+
+    <div class="section-heading no-print">Personale (nomi)</div>
+    <div class="admin-box no-print" id="staffNamesBox"></div>
+
+    <div class="section-heading no-print">PIN Accesso Staff (Cucina, Bar, Cameriere)</div>
+    <div class="admin-box no-print">
+      <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;">
+        Richiesto a chi apre l'app senza QR tavolo. I clienti al tavolo entrano senza PIN.
+      </p>
+      <div style="display:flex; gap:8px;">
+        <input type="text" inputmode="numeric" maxlength="6" id="newStaffPinInput" class="input-dark" placeholder="Il PIN staff (6 cifre) si cambia da Firebase" />
+        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateStaffPin()">Salva PIN</button>
+      </div>
+    </div>
+
+    <div class="section-heading no-print">Password Admin (Sezione Admin)</div>
+    <div class="admin-box no-print">
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="newGestorePwd" class="input-dark" placeholder="Nuova password gestore (minimo 6 caratteri)" />
+        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateGestorePassword()">Salva</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. PAGINA CUCINA -->
+  <section id="view-cucina" class="view-section">
+    <div class="dept-header-row">
+      <h1 class="page-big-title" style="margin:0;">Cucina</h1>
+      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+    </div>
+    <div class="who-row"><select id="whoSel_cucina" class="input-dark" onchange="setWho('cucina', this.value)"></select></div>
+    <div class="orders-feed" id="cucinaOrdersList"></div>
+  </section>
+
+  <!-- 4. PAGINA BAR -->
+  <section id="view-bar" class="view-section">
+    <div class="dept-header-row">
+      <h1 class="page-big-title" style="margin:0;">Bar</h1>
+      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+    </div>
+    <div class="who-row"><select id="whoSel_bar" class="input-dark" onchange="setWho('bar', this.value)"></select></div>
+    <div class="orders-feed" id="barOrdersList"></div>
+  </section>
+
+  <!-- 5. PAGINA CAMERIERE -->
+  <section id="view-cameriere" class="view-section">
+    <div class="dept-header-row">
+      <h1 class="page-big-title" style="margin:0;">Cameriere</h1>
+      <button class="btn-sound-test" onclick="playAlertSound('pronto')">🔔 Prova Audio</button>
+    </div>
+
+    <div class="who-row"><select id="whoSel_cameriere" class="input-dark" onchange="setWho('cameriere', this.value)"></select></div>
+
+    <div class="section-heading">Stato Tavoli (Tocca per conto / libera)</div>
+    <div class="waiter-tables-grid" id="waiterTablesGrid"></div>
+
+    <div class="section-heading">Ordini da consegnare al tavolo</div>
+    <div class="orders-feed" id="cameriereOrdersList"></div>
+  </section>
+
+  <!-- 6. PAGINA RIEPILOGO ORDINI -->
+  <section id="view-riepilogo" class="view-section">
+    <div class="dept-header-row">
+      <h1 class="page-big-title" style="margin:0;">Riepilogo Ordini</h1>
+      <button class="btn-del" onclick="clearPaidHistory()">Pulisci Pagati</button>
+    </div>
+
+    <div class="summary-kpi-grid">
+      <div class="kpi-card red-border">
+        <div class="kpi-label">Da Pagare (Rossi)</div>
+        <div class="kpi-value" style="color:var(--red);" id="kpiUnpaidTotal">0,00 €</div>
+      </div>
+      <div class="kpi-card green-border">
+        <div class="kpi-label">Pagati (Verdi)</div>
+        <div class="kpi-value" style="color:var(--green);" id="kpiPaidTotal">0,00 €</div>
+      </div>
+    </div>
+
+    <div class="filter-pills">
+      <button class="filter-pill active" id="filt-all" onclick="setSummaryFilter('all')">Tutti</button>
+      <button class="filter-pill" id="filt-unpaid" onclick="setSummaryFilter('unpaid')">🔴 Da Pagare</button>
+      <button class="filter-pill" id="filt-paid" onclick="setSummaryFilter('paid')">🟢 Pagati</button>
+    </div>
+
+    <div class="orders-feed" id="riepilogoOrdersList"></div>
+  </section>
+
+  <!-- MODALI -->
+  <div class="modal-backdrop" id="pwdModal">
+    <div class="modal-box">
+      <h2 style="margin-bottom:8px;">Accesso Admin</h2>
+      <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:14px;">
+        Inserisci la password del gestore per modificare tavoli, logo e prodotti.
+      </p>
+      <input type="password" id="pwdInput" class="input-dark" placeholder="Password..." style="margin-bottom:12px;" />
+      <div style="display:flex; gap:10px;">
+        <button class="btn-step-minus" style="flex:1; width:auto;" onclick="closePwdModal()">Annulla</button>
+        <button class="btn-primary-full" style="flex:1;" onclick="verifyGestorePwd()">Entra</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="tableDetailModal">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 id="detailModalTitle">Tavolo 12</h2>
+        <button class="btn-step-minus" style="width:38px; height:38px;" onclick="closeTableDetailModal()">✕</button>
+      </div>
+      <div id="detailModalBody" style="margin-bottom:16px;"></div>
+      <button class="btn-primary-full" id="btnTakeOrder" style="margin-bottom:10px;" onclick="startWaiterOrder()">➕ Prendi ordine al tavolo</button>
+      <button class="btn-primary-full" style="background:var(--green);" id="btnFreeTable" onclick="freeCurrentDetailTable()">
+        Incassa (Segna Pagato) e Libera Tavolo
+      </button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="clientTableModal">
+    <div class="modal-box">
+      <h2 style="margin-bottom:6px;">Che tavolo sei?</h2>
+      <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:14px;">Tocca il numero del tuo tavolo:</p>
+      <div class="waiter-tables-grid" id="clientPickGrid"></div>
+    </div>
+  </div>
+
+  <!-- SCHERMATA PIN ACCESSO STAFF -->
+  <div class="staff-pin-overlay" id="staffPinOverlay">
+    <div class="pin-card">
+      <h2 style="font-size:1.45rem; font-weight:900; margin-bottom:6px;">Accesso Staff</h2>
+      <p style="color:var(--text-muted); font-size:0.9rem;">Inserisci il PIN del locale per accedere a ordini, cucina e bar.</p>
+      <div class="pin-dots" id="pinDotsContainer">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+      </div>
+      <div class="pin-keypad">
+        <button class="pin-key" onclick="pressPinKey('1')">1</button>
+        <button class="pin-key" onclick="pressPinKey('2')">2</button>
+        <button class="pin-key" onclick="pressPinKey('3')">3</button>
+        <button class="pin-key" onclick="pressPinKey('4')">4</button>
+        <button class="pin-key" onclick="pressPinKey('5')">5</button>
+        <button class="pin-key" onclick="pressPinKey('6')">6</button>
+        <button class="pin-key" onclick="pressPinKey('7')">7</button>
+        <button class="pin-key" onclick="pressPinKey('8')">8</button>
+        <button class="pin-key" onclick="pressPinKey('9')">9</button>
+        <button class="pin-key" style="font-size:1rem; color:var(--red);" onclick="clearPinInput()">Canc</button>
+        <button class="pin-key" onclick="pressPinKey('0')">0</button>
+        <button class="pin-key" style="font-size:1.1rem; color:var(--accent);" onclick="backspacePinInput()">⌫</button>
+      </div>
+      <div id="pinErrorMsg" style="color:var(--red); font-weight:800; font-size:0.88rem; margin-top:14px; min-height:20px;"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBox">Ordine inviato!</div>
+
+  <!-- FIREBASE SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+
+  <script>
+    // =========================================================================
+    // STATO APPLICAZIONE (INIZIALIZZATO PER PRIMO)
+    // =========================================================================
+    // ---- MODALITA' DEMO: si attiva aprendo la pagina con ?demo=codice ----
+    const DEMO_ENABLED = true;
+    const DEMO_CONTACT = "Contattaci per attivare la versione completa telemiki@gmail.com.";
+    const demoCode = DEMO_ENABLED ? (new URLSearchParams(location.search).get("demo") || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) : "";
+    const ROOT = demoCode ? "demos/" + demoCode : "caffemuseo_live";
+    const LOCAL_KEY = "caffe_museo_qr_v7" + (demoCode ? "_" + demoCode : "");
+
+    const DEFAULT_STATE = {
+      password: "1234",
+      staffPin: "1234",
+      maxTables: 20,
+      qrMode: "per_table",
+      venueName: "Caffè Museo",
+      logoDataUrl: "",
+      products: [
+        { id: "p1", cat: "Caffetteria", name: "Espresso", price: 1.20, dept: "bar" },
+        { id: "p2", cat: "Caffetteria", name: "Cappuccino", price: 1.60, dept: "bar" },
+        { id: "p3", cat: "Caffetteria", name: "Cornetto", price: 1.50, dept: "bar" },
+        { id: "p4", cat: "Caffetteria", name: "Tè caldo", price: 2.50, dept: "bar" },
+        { id: "p5", cat: "Bevande", name: "Acqua 50 cl", price: 1.50, dept: "bar" },
+        { id: "p6", cat: "Bevande", name: "Spritz Aperol", price: 4.50, dept: "bar" },
+        { id: "p7", cat: "Cucina", name: "Club sandwich", price: 9.50, dept: "cucina" },
+        { id: "p8", cat: "Cucina", name: "Tagliere", price: 12.00, dept: "cucina" },
+        { id: "p9", cat: "Cucina", name: "Toast Prosciutto e Formaggio", price: 5.00, dept: "cucina" }
+      ],
+      staffNames: { camerieri: [], cucina: [], bar: [] },
+      occupiedTables: {},
+      orders: []
+    };
+
+    function loadLocalState() {
+      try {
+        const saved = localStorage.getItem(LOCAL_KEY);
+        if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    let appState = loadLocalState();
+    let clientTable = 12;
+    let clientCart = {};
+    let clientOrderingAgain = false;
+    let waiterOrderMode = false;
+    let isSendingOrder = false;
+    let lastOrderSig = null;
+    let gestoreUnlocked = false;
+    let selectedDetailTable = null;
+    let currentActiveTab = "cliente";
+    let summaryFilter = "all";
+    let hasReceivedInitialCloudSync = false;
+    let isClientQrSession = false;
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(appState));
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // CONFIGURAZIONE FIREBASE + DOPPIO CANALE (REALTIME SDK + REST FALLBACK)
+    // =========================================================================
+    const firebaseConfig = {
+     apiKey: "AIzaSyADsI3tfUcCX8k-Klh6GEXTTPyxN2ttxns",
+  authDomain: "caffemuseo-demo.firebaseapp.com",
+  databaseURL: "https://caffemuseo-demo-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "caffemuseo-demo",
+  storageBucket: "caffemuseo-demo.firebasestorage.app",
+  messagingSenderId: "74448366761",
+  appId: "1:74448366761:web:3f60e8e4762f341e678db8"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+
+    // Account creati in Firebase > Authentication (Email/Password)
+    const STAFF_EMAIL = demoCode ? "staff-" + demoCode + "@demo.caffemuseo.it" : "staff@caffemuseo.it";
+    const GESTORE_EMAIL = demoCode ? "gestore-" + demoCode + "@demo.caffemuseo.it" : "gestore@caffemuseo.it";
+    const STAFF_PIN_LEN = 6;
+
+    const useFirebase = firebaseConfig.apiKey !== "INSERISCI_LA_TUA_API_KEY";
+    let db = null;
+    let isDbOnline = false;
+    let dbPermissionError = false;
+    let sdkConnected = false;
+    let authReady = false;
+    let ordersSyncReady = false;
+    let lastLocalWriteAt = 0;
+
+    async function restUrl(path) {
+      let tok = "";
+      try {
+        const u = firebase.auth().currentUser;
+        if (u) tok = "&auth=" + (await u.getIdToken());
+      } catch (e) {}
+      return `${firebaseConfig.databaseURL}/${path}.json?t=${Date.now()}${tok}`;
+    }
+
+    let licenseState = { loaded: false, exists: false, expiresAt: 0, maxTables: 10, name: "" };
+    let serverOffset = 0;
+
+    function demoNow() {
+      return Date.now() + serverOffset;
+    }
+
+    function updateDemoUI() {
+      if (!demoCode || !licenseState.loaded) return;
+      const banner = document.getElementById("demoBanner");
+      const ov = document.getElementById("demoExpiredOverlay");
+      const msg = document.getElementById("demoExpiredMsg");
+      const left = licenseState.expiresAt - demoNow();
+      if (!licenseState.exists || left <= 0) {
+        ov.style.display = "flex";
+        banner.style.display = "none";
+        msg.textContent = isClientQrSession
+          ? "Ordinazione momentaneamente non disponibile. Chiedi al cameriere."
+          : (licenseState.exists ? "Demo scaduta. " : "Demo non attiva. ") + DEMO_CONTACT;
+        return;
+      }
+      ov.style.display = "none";
+      if (isClientQrSession) {
+        banner.style.display = "none";
+        return;
+      }
+      const d = Math.floor(left / 86400000);
+      const h = Math.floor((left % 86400000) / 3600000);
+      const m = Math.floor((left % 3600000) / 60000);
+      banner.style.display = "block";
+      banner.textContent = `🧪 VERSIONE DEMO${licenseState.name ? " • " + licenseState.name : ""} • scade tra ${d}g ${h}h ${m}m • max ${licenseState.maxTables} tavoli`;
+    }
+
+    function normalizeOrders(rawOrders) {
+      if (!rawOrders || typeof rawOrders !== "object") return [];
+      return Object.values(rawOrders)
+        .filter((o) => o && typeof o === "object" && o.id)
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    }
+
+    function normalizeOccupiedTables(rawOcc) {
+      const normalized = {};
+      if (Array.isArray(rawOcc)) {
+        rawOcc.forEach((v, idx) => {
+          if (v) normalized[String(idx)] = true;
+        });
+      } else if (rawOcc && typeof rawOcc === "object") {
+        Object.keys(rawOcc).forEach((k) => {
+          if (rawOcc[k]) normalized[String(k)] = true;
+        });
+      }
+      return normalized;
+    }
+
+    function notifyOrderChanges(prevOrders, nextOrders) {
+      const tab = currentActiveTab;
+      if (!["cucina", "bar", "cameriere"].includes(tab)) return;
+      const prevById = {};
+      prevOrders.forEach((o) => { prevById[o.id] = o; });
+      let beep = null;
+      let msg = null;
+      nextOrders.forEach((o) => {
+        const p = prevById[o.id];
+        const hasC = o.statusCucina && o.statusCucina !== "none";
+        const hasB = o.statusBar && o.statusBar !== "none";
+        if (!p) {
+          const relevant = tab === "cameriere" || (tab === "cucina" && hasC) || (tab === "bar" && hasB);
+          if (relevant && beep !== "pronto") { beep = "nuovo"; msg = `Nuovo ordine al Tavolo ${o.table}!`; }
+          return;
+        }
+        [["cucina", "statusCucina"], ["bar", "statusBar"]].forEach(([dept, key]) => {
+          if (o[key] === "pronto" && p[key] !== "pronto") {
+            beep = "pronto";
+            msg = `Tavolo ${o.table}: ${dept} pronto!`;
+          }
+        });
+      });
+      if (beep) {
+        playAlertSound(beep);
+        if (msg) showToast(msg);
+      }
+    }
+
+    function applyCloudRootSnapshot(rootData) {
+      if (!rootData || typeof rootData !== "object") return;
+
+      if (rootData.settings && typeof rootData.settings === "object") {
+        const s = rootData.settings;
+        appState.maxTables = s.maxTables || DEFAULT_STATE.maxTables;
+        appState.qrMode = s.qrMode || DEFAULT_STATE.qrMode;
+        appState.venueName = s.venueName !== undefined ? s.venueName : DEFAULT_STATE.venueName;
+        appState.logoDataUrl = s.logoDataUrl || "";
+        if (Array.isArray(s.products)) {
+          appState.products = s.products;
+        }
+        if (s.staffNames && typeof s.staffNames === "object") {
+          appState.staffNames = { camerieri: normNames(s.staffNames.camerieri), cucina: normNames(s.staffNames.cucina), bar: normNames(s.staffNames.bar) };
+        }
+      }
+
+      const keepOrders = rootData.__staff && !rootData.__ordersLoaded;
+      const incomingOrders = keepOrders ? appState.orders : normalizeOrders(rootData.orders);
+      const incomingOcc = normalizeOccupiedTables(rootData.occupiedTables);
+
+      const prevOrdersJson = JSON.stringify(appState.orders);
+      const nextOrdersJson = JSON.stringify(incomingOrders);
+      const prevOccJson = JSON.stringify(appState.occupiedTables);
+      const nextOccJson = JSON.stringify(incomingOcc);
+
+      if (ordersSyncReady && prevOrdersJson !== nextOrdersJson) {
+        notifyOrderChanges(appState.orders, incomingOrders);
+      }
+
+      appState.orders = incomingOrders;
+      if (rootData.__ordersLoaded) ordersSyncReady = true;
+      appState.occupiedTables = incomingOcc;
+      hasReceivedInitialCloudSync = true;
+      updateDbConnectionLed(true);
+      saveLocalCache();
+
+      if (prevOrdersJson !== nextOrdersJson || prevOccJson !== nextOccJson || !hasReceivedInitialCloudSync) {
+        checkStaffPinGate();
+        renderAllViews();
+      } else {
+        renderAllViews();
+      }
+    }
+
+    // Sincronizzazione HTTPS REST di riserva (solo se il collegamento in tempo reale e' caduto)
+    async function syncFromCloudRest(showFeedback = false) {
+      if (!useFirebase) return;
+      if (!showFeedback && (sdkConnected || Date.now() - lastLocalWriteAt < 5000)) return;
+      try {
+        let root;
+        if (firebase.auth().currentUser) {
+          const res = await fetch(await restUrl(ROOT), { cache: "no-store" });
+          if (res.status === 401 || res.status === 403) {
+            dbPermissionError = true;
+            updateDbConnectionLed(false, "Errore Permessi DB");
+            return;
+          }
+          if (!res.ok) return;
+          root = (await res.json()) || {};
+          root.__staff = true;
+          root.__ordersLoaded = true;
+        } else {
+          const [rs, ro] = await Promise.all([
+            fetch(await restUrl(ROOT + "/settings"), { cache: "no-store" }),
+            fetch(await restUrl(ROOT + "/occupiedTables"), { cache: "no-store" })
+          ]);
+          if (!rs.ok || !ro.ok) return;
+          root = { settings: await rs.json(), occupiedTables: (await ro.json()) || {} };
+        }
+        dbPermissionError = false;
+        applyCloudRootSnapshot(root);
+        if (showFeedback) {
+          showToast(`Sincronizzato (${appState.orders.length} ordini)`);
+        }
+      } catch (e) {
+        console.warn("REST sync fallback:", e);
+      }
+    }
+
+    function forceCloudRefresh() {
+      syncFromCloudRest(true);
+    }
+
+    function updateDbConnectionLed(connected, customLabel = null) {
+      isDbOnline = Boolean(connected) && !dbPermissionError;
+      const staffLed = document.getElementById("staffDbLed");
+      const staffTxt = document.getElementById("staffDbLedText");
+      const clientLed = document.getElementById("clientDbLed");
+      const clientTxt = document.getElementById("clientDbLedText");
+
+      const activeCount = Array.isArray(appState.orders) ? appState.orders.length : 0;
+      const label = customLabel || (dbPermissionError ? "Bloccato (Regole DB)" : (isDbOnline ? `Online (${activeCount})` : "Offline"));
+
+      if (staffLed && staffTxt) {
+        staffLed.classList.toggle("online", isDbOnline);
+        staffLed.classList.toggle("offline", !isDbOnline);
+        staffTxt.textContent = label;
+      }
+      if (clientLed && clientTxt) {
+        clientLed.classList.toggle("online", isDbOnline);
+        clientLed.classList.toggle("offline", !isDbOnline);
+        clientTxt.textContent = label;
+      }
+    }
+
+    function handleFirebaseError(err) {
+      if (!err) return;
+      console.error("Errore Firebase:", err);
+      if (String(err.code || err.message).toUpperCase().includes("PERMISSION_DENIED")) {
+        dbPermissionError = true;
+        updateDbConnectionLed(false, "Errore Permessi DB");
+        alert("⚠️ ATTENZIONE FIREBASE: Le regole del database stanno bloccando la sincronizzazione! Vai su Firebase Console > Realtime Database > Regole e imposta .read: true e .write: true.");
+      }
+    }
+
+    if (useFirebase) {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+
+      db.ref(".info/connected").on("value", (snap) => {
+        sdkConnected = snap.val() === true;
+        updateDbConnectionLed(sdkConnected);
+      });
+
+      // Ascolti separati: tutti leggono impostazioni e tavoli; gli ordini solo lo staff dopo il login
+      if (demoCode) {
+        db.ref(".info/serverTimeOffset").on("value", (s) => {
+          serverOffset = s.val() || 0;
+          updateDemoUI();
+        });
+        db.ref("licenses/" + demoCode).on("value", (snap) => {
+          const v = snap.val() || {};
+          licenseState = { loaded: true, exists: snap.exists(), expiresAt: Number(v.expiresAt) || 0, maxTables: Number(v.maxTables) || 10, name: v.name || "" };
+          updateDemoUI();
+        }, handleFirebaseError);
+        setInterval(updateDemoUI, 30000);
+      }
+
+      const cloudRoot = {};
+      let ordersUnsub = null;
+      db.ref(ROOT + "/settings").on("value", (snap) => {
+        cloudRoot.settings = snap.val();
+        if (!snap.exists() && gestoreUnlocked) saveSettingsToCloud();
+        applyCloudRootSnapshot(cloudRoot);
+      }, handleFirebaseError);
+      db.ref(ROOT + "/occupiedTables").on("value", (snap) => {
+        cloudRoot.occupiedTables = snap.val() || {};
+        applyCloudRootSnapshot(cloudRoot);
+      }, handleFirebaseError);
+
+      firebase.auth().onAuthStateChanged((user) => {
+        authReady = true;
+        gestoreUnlocked = Boolean(user) && user.email === GESTORE_EMAIL;
+        if (ordersUnsub) { ordersUnsub(); ordersUnsub = null; }
+        cloudRoot.__staff = Boolean(user);
+        cloudRoot.__ordersLoaded = false;
+        ordersSyncReady = false;
+        if (user) {
+          const ordersRef = db.ref(ROOT + "/orders");
+          const cb = (snap) => {
+            cloudRoot.orders = snap.val() || {};
+            cloudRoot.__ordersLoaded = true;
+            applyCloudRootSnapshot(cloudRoot);
+          };
+          ordersRef.on("value", cb, handleFirebaseError);
+          ordersUnsub = () => ordersRef.off("value", cb);
+          if (gestoreUnlocked && cloudRoot.settings === null) saveSettingsToCloud();
+        }
+        checkStaffPinGate();
+        renderAllViews();
+      });
+
+      // Lettura iniziale immediata + controllo periodico ogni 3 secondi (paracadute anti-firewall/proxy PC)
+      syncFromCloudRest(false);
+      setInterval(() => {
+        if (document.visibilityState === "visible") {
+          syncFromCloudRest(false);
+        }
+      }, 3000);
+    }
+    window.addEventListener("offline", () => updateDbConnectionLed(false));
+
+    // =========================================================================
+    // SCRITTURE ATOMICHE SU CLOUD (SDK + REST BACKUP)
+    // =========================================================================
+    function saveSettingsToCloud() {
+      lastLocalWriteAt = Date.now();
+      saveLocalCache();
+      if (useFirebase && db) {
+        const settingsPayload = {
+          maxTables: demoCode ? Math.min(appState.maxTables, licenseState.maxTables) : appState.maxTables,
+          qrMode: appState.qrMode,
+          venueName: appState.venueName,
+          logoDataUrl: appState.logoDataUrl,
+          products: appState.products,
+          staffNames: { camerieri: getStaffNames("camerieri"), cucina: getStaffNames("cucina"), bar: getStaffNames("bar") }
+        };
+        db.ref(ROOT + "/settings").set(settingsPayload, handleFirebaseError);
+      }
+      renderAllViews();
+    }
+
+    async function syncSingleOrderToCloud(orderObj) {
+      lastLocalWriteAt = Date.now();
+      saveLocalCache();
+      renderAllViews();
+      if (useFirebase && orderObj && orderObj.id) {
+        try {
+          if (db) {
+            await db.ref(`${ROOT}/orders/${orderObj.id}`).set(orderObj);
+          }
+        } catch (err) {
+          handleFirebaseError(err);
+        }
+        // Scrittura diretta REST solo se l'SDK non e' connesso
+        if (!sdkConnected) try {
+          await fetch(await restUrl(`${ROOT}/orders/${orderObj.id}`), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(orderObj)
+          });
+        } catch (e) {}
+      }
+    }
+
+    async function syncTableOccupancyToCloud(tableNum, isOccupied) {
+      lastLocalWriteAt = Date.now();
+      if (isOccupied) {
+        appState.occupiedTables[String(tableNum)] = true;
+      } else {
+        delete appState.occupiedTables[String(tableNum)];
+      }
+      saveLocalCache();
+      renderAllViews();
+      if (useFirebase) {
+        try {
+          if (db) {
+            if (isOccupied) {
+              await db.ref(`${ROOT}/occupiedTables/${tableNum}`).set(true);
+            } else {
+              await db.ref(`${ROOT}/occupiedTables/${tableNum}`).remove();
+            }
+          }
+        } catch (err) {
+          handleFirebaseError(err);
+        }
+        if (!sdkConnected) try {
+          await fetch(await restUrl(`${ROOT}/occupiedTables/${tableNum}`), {
+            method: isOccupied ? "PUT" : "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: isOccupied ? "true" : null
+          });
+        } catch (e) {}
+      }
+    }
+
+    function saveState() {
+      saveSettingsToCloud();
+    }
+
+    // =========================================================================
+    // AUDIO NOTIFICA
+    // =========================================================================
+    let audioCtx = null;
+    function unlockAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {}
+    }
+    ["pointerdown", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, unlockAudio, { passive: true }));
+    function playAlertSound(type = "pronto") {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+
+        if (type === "pronto") {
+          [0, 0.22].forEach((offset, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(idx === 0 ? 880 : 1174.66, now + offset);
+            gain.gain.setValueAtTime(0.35, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.35);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.36);
+          });
+        } else {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(660, now);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.31);
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // TASTO SCHERMO SEMPRE ACCESO (WAKE LOCK)
+    // =========================================================================
+    let wakeLockSentinel = null;
+    let wakeLockEnabled = false;
+
+    async function toggleWakeLock() {
+      const btn = document.getElementById("btnWakeLock");
+      if (!wakeLockEnabled) {
+        try {
+          if ("wakeLock" in navigator) {
+            wakeLockSentinel = await navigator.wakeLock.request("screen");
+            wakeLockSentinel.addEventListener("release", () => {
+              if (wakeLockEnabled) reacquireWakeLock();
+            });
+          }
+          wakeLockEnabled = true;
+          btn.classList.add("active");
+          btn.textContent = "☀️ Sempre ON";
+          showToast("Schermo sempre acceso attivo!");
+        } catch (err) {
+          wakeLockEnabled = true;
+          btn.classList.add("active");
+          btn.textContent = "☀️ Sempre ON";
+          showToast("Modalità schermo attivo inserita.");
+        }
+      } else {
+        wakeLockEnabled = false;
+        if (wakeLockSentinel) {
+          try { await wakeLockSentinel.release(); } catch (e) {}
+          wakeLockSentinel = null;
+        }
+        btn.classList.remove("active");
+        btn.textContent = "☀️ Schermo ON";
+        showToast("Blocco schermo disattivato.");
+      }
+    }
+
+    async function reacquireWakeLock() {
+      if (wakeLockEnabled && "wakeLock" in navigator && document.visibilityState === "visible") {
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+        } catch (e) {}
+      }
+    }
+    document.addEventListener("visibilitychange", reacquireWakeLock);
+
+    // =========================================================================
+    // LOGICA PIN STAFF
+    // =========================================================================
+    let currentPinBuffer = "";
+
+    function isStaffAuthorized() {
+      if (!useFirebase) return true;
+      return Boolean(firebase.auth().currentUser);
+    }
+
+    function checkStaffPinGate() {
+      if (isClientQrSession) {
+        document.getElementById("staffPinOverlay").classList.remove("open");
+        return;
+      }
+      if (!authReady) return;
+      if (!isStaffAuthorized()) {
+        currentPinBuffer = "";
+        updatePinDots();
+        document.getElementById("staffPinOverlay").classList.add("open");
+      } else {
+        document.getElementById("staffPinOverlay").classList.remove("open");
+      }
+    }
+
+    function updatePinDots() {
+      const expectedLen = STAFF_PIN_LEN;
+      const container = document.getElementById("pinDotsContainer");
+      let dotsHtml = "";
+      for (let i = 0; i < expectedLen; i++) {
+        dotsHtml += `<div class="pin-dot ${i < currentPinBuffer.length ? "filled" : ""}"></div>`;
+      }
+      container.innerHTML = dotsHtml;
+    }
+
+    function pressPinKey(digit) {
+      if (currentPinBuffer.length >= STAFF_PIN_LEN) return;
+      currentPinBuffer += digit;
+      document.getElementById("pinErrorMsg").textContent = "";
+      updatePinDots();
+
+      if (currentPinBuffer.length === STAFF_PIN_LEN) {
+        const pin = currentPinBuffer;
+        firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL, pin).then(() => {
+          currentPinBuffer = "";
+          updatePinDots();
+          document.getElementById("staffPinOverlay").classList.remove("open");
+          showToast("Accesso Staff sbloccato!");
+        }).catch(() => {
+          document.getElementById("pinErrorMsg").textContent = "PIN errato, riprova.";
+          setTimeout(() => {
+            currentPinBuffer = "";
+            updatePinDots();
+          }, 450);
+        });
+      }
+    }
+
+    function clearPinInput() {
+      currentPinBuffer = "";
+      document.getElementById("pinErrorMsg").textContent = "";
+      updatePinDots();
+    }
+
+    function backspacePinInput() {
+      currentPinBuffer = currentPinBuffer.slice(0, -1);
+      updatePinDots();
+    }
+
+    function updateStaffPin() {
+      alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
+    }
+
+    // Pulisce vecchi Service Worker in cache se presenti
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        for (const r of regs) {
+          r.update().catch(() => {});
+        }
+      }).catch(() => {});
+    }
+
+    // =========================================================================
+    // INIZIALIZZAZIONE
+    // =========================================================================
+    function initApp() {
+      const urlInput = document.getElementById("publishedSiteUrlInput");
+      const currentLoc = window.location.href.split("?")[0];
+      if (currentLoc.startsWith("http")) {
+        urlInput.value = currentLoc;
+      } else {
+        urlInput.value = "https://caffemuseo.github.io/ordiniqr/";
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const tParam = parseInt(params.get("tavolo"), 10);
+      const vParam = params.get("vista");
+
+      if (tParam && tParam >= 1 && tParam <= 50) {
+        isClientQrSession = true;
+        clientTable = tParam;
+        document.getElementById("topNav").style.display = "none";
+        document.getElementById("clientDbLedWrap").style.display = "flex";
+        switchTab("cliente");
+      } else {
+        isClientQrSession = false;
+        checkStaffPinGate();
+        if (vParam && ["cliente", "cucina", "bar", "cameriere", "riepilogo"].includes(vParam)) {
+          switchTab(vParam);
+        } else if (appState.qrMode === "single_qr") {
+          openClientTableSelector();
+        }
+      }
+      renderAllViews();
+    }
+
+    function switchTab(tabName) {
+      currentActiveTab = tabName;
+      document.querySelectorAll(".nav-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".view-section").forEach((s) => {
+        s.classList.toggle("active", s.id === `view-${tabName}`);
+      });
+      renderAllViews();
+    }
+
+    // =========================================================================
+    // GESTIONE LOGO E NOME LOCALE
+    // =========================================================================
+    function handleLogoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement("canvas");
+          const maxDim = 220;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxDim) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else if (h >= w && h > maxDim) {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+
+          appState.logoDataUrl = canvas.toDataURL("image/png", 0.9);
+          saveState();
+          showToast("Logo aggiornato!");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeLogo() {
+      appState.logoDataUrl = "";
+      saveState();
+      showToast("Logo rimosso.");
+    }
+
+    function saveVenueName() {
+      const val = document.getElementById("venueNameInput").value.trim();
+      appState.venueName = val;
+      saveState();
+      showToast("Nome locale aggiornato!");
+    }
+
+    // =========================================================================
+    // GENERATORE GRIGLIA QR CODE STAMPABILI
+    // =========================================================================
+    function renderQrCodesGrid() {
+      const grid = document.getElementById("qrCodesGrid");
+      if (!grid) return;
+
+      let baseUrl = document.getElementById("publishedSiteUrlInput").value.trim();
+      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordiniqr/";
+      baseUrl = baseUrl.split("?")[0];
+
+      grid.innerHTML = "";
+
+      if (appState.qrMode === "single_qr") {
+        const card = document.createElement("div");
+        card.className = "qr-print-card";
+        card.style.gridColumn = "1 / -1";
+        card.innerHTML = `
+          <div class="qr-print-header">
+            ${appState.logoDataUrl ? `<img src="${appState.logoDataUrl}" class="qr-print-logo" />` : ""}
+            <span class="qr-print-title">Ordina al Tavolo</span>
+          </div>
+          <div class="qr-canvas-holder" id="qr-single"></div>
+          <div class="qr-print-sub">Inquadra e seleziona il tuo numero di tavolo</div>
+        `;
+        grid.appendChild(card);
+
+        if (typeof QRCode !== "undefined") {
+          new QRCode(document.getElementById("qr-single"), {
+            text: demoCode ? baseUrl + "?demo=" + demoCode : baseUrl,
+            width: 170,
+            height: 170,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+        return;
+      }
+
+      for (let t = 1; t <= appState.maxTables; t++) {
+        const fullUrl = `${baseUrl}?${demoCode ? "demo=" + demoCode + "&" : ""}tavolo=${t}`;
+        const card = document.createElement("div");
+        card.className = "qr-print-card";
+        card.innerHTML = `
+          <div class="qr-print-header" style="flex-direction:column; gap:2px;">
+            <div style="display:flex; align-items:center; justify-content:center; gap:8px;">
+              ${appState.logoDataUrl ? `<img src="${appState.logoDataUrl}" class="qr-print-logo" />` : ""}
+              <span class="qr-print-title">Tavolo ${t}</span>
+            </div>
+            ${appState.venueName ? `<div style="font-size:0.82rem; font-weight:800; color:#334155;">${appState.venueName}</div>` : ""}
+          </div>
+          <div class="qr-canvas-holder" id="qr-table-${t}"></div>
+          <div class="qr-print-sub">Inquadra per ordinare</div>
+        `;
+        grid.appendChild(card);
+
+        if (typeof QRCode !== "undefined") {
+          new QRCode(document.getElementById(`qr-table-${t}`), {
+            text: fullUrl,
+            width: 135,
+            height: 135,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 1. LOGICA CLIENTE
+    // =========================================================================
+    function renderClientView() {
+      document.getElementById("waiterOrderBanner").style.display = waiterOrderMode ? "flex" : "none";
+      document.getElementById("clientTableNum").textContent = clientTable;
+      document.getElementById("confirmedTableNum").textContent = clientTable;
+
+      const logoImg = document.getElementById("clientLogoImg");
+      if (appState.logoDataUrl) {
+        logoImg.src = appState.logoDataUrl;
+        logoImg.classList.add("has-logo");
+      } else {
+        logoImg.removeAttribute("src");
+        logoImg.classList.remove("has-logo");
+      }
+
+      const venueEl = document.getElementById("clientVenueName");
+      const vName = (appState.venueName || "").trim();
+      if (vName) {
+        venueEl.textContent = vName;
+        venueEl.classList.add("has-name");
+      } else {
+        venueEl.textContent = "";
+        venueEl.classList.remove("has-name");
+      }
+
+      const isTableOccupied = Boolean(appState.occupiedTables[String(clientTable)]);
+      const confirmedBox = document.getElementById("clientConfirmedBox");
+      const catalogContainer = document.getElementById("clientCatalogContainer");
+      const bottomBar = document.getElementById("clientBottomBar");
+      const nameRow = document.getElementById("clientNameRow");
+
+      if (isTableOccupied && !clientOrderingAgain) {
+        confirmedBox.classList.add("visible");
+        catalogContainer.style.display = "none";
+        nameRow.style.display = "none";
+        bottomBar.classList.remove("visible");
+        return;
+      }
+
+      confirmedBox.classList.remove("visible");
+      catalogContainer.style.display = "block";
+      nameRow.style.display = "block";
+      document.getElementById("clientNameInput").placeholder = waiterOrderMode ? "Nome del cliente (facoltativo)" : "Il tuo nome (obbligatorio)";
+      if (currentActiveTab === "cliente") {
+        bottomBar.classList.add("visible");
+      } else {
+        bottomBar.classList.remove("visible");
+      }
+
+      catalogContainer.innerHTML = "";
+      const categories = [...new Set(appState.products.map((p) => p.cat))];
+
+      categories.forEach((cat, catIndex) => {
+        const themeIdx = catIndex % 5;
+        const banner = document.createElement("div");
+        banner.className = `client-cat-banner cat-theme-${themeIdx}`;
+        banner.innerHTML = `<span>${cat}</span>`;
+        catalogContainer.appendChild(banner);
+
+        appState.products
+          .filter((p) => p.cat === cat)
+          .forEach((prod) => {
+            const qty = clientCart[prod.id] || 0;
+            const card = document.createElement("div");
+            card.className = `product-row-card ${qty > 0 ? "selected" : ""}`;
+            card.innerHTML = `
+              <div class="prod-details">
+                <div class="prod-title">${prod.name}</div>
+                <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €</div>
+              </div>
+              <div class="stepper-group">
+                <button class="btn-step-minus" onclick="updateClientQty('${prod.id}', -1)">−</button>
+                <span class="step-count">${qty}</span>
+                <button class="btn-step-plus" onclick="updateClientQty('${prod.id}', 1)">+</button>
+              </div>
+            `;
+            catalogContainer.appendChild(card);
+          });
+      });
+
+      updateClientBottomBar();
+    }
+
+    function startAnotherOrder() {
+      clientOrderingAgain = true;
+      renderClientView();
+    }
+
+    function updateClientQty(prodId, delta) {
+      const current = clientCart[prodId] || 0;
+      const next = Math.max(0, current + delta);
+      if (next === 0) {
+        delete clientCart[prodId];
+      } else {
+        clientCart[prodId] = next;
+      }
+      renderClientView();
+    }
+
+    function updateClientBottomBar() {
+      let total = 0;
+      let count = 0;
+      Object.entries(clientCart).forEach(([id, qty]) => {
+        const prod = appState.products.find((p) => p.id === id);
+        if (prod) {
+          total += prod.price * qty;
+          count += qty;
+        }
+      });
+
+      document.getElementById("clientTotalText").textContent = `${total.toFixed(2).replace(".", ",")} €`;
+      const btn = document.getElementById("btnSendOrder");
+      if (count > 0) {
+        btn.disabled = false;
+        btn.classList.add("ready");
+      } else {
+        btn.disabled = true;
+        btn.classList.remove("ready");
+      }
+    }
+
+    async function submitClientOrder() {
+      const items = [];
+      Object.entries(clientCart).forEach(([id, qty]) => {
+        const prod = appState.products.find((p) => p.id === id);
+        if (prod && qty > 0) {
+          items.push({
+            id: "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            name: prod.name,
+            qty: qty,
+            doneQty: 0,
+            price: prod.price,
+            dept: prod.dept
+          });
+        }
+      });
+
+      if (items.length === 0 || isSendingOrder) return;
+
+      const nameInput = document.getElementById("clientNameInput");
+      const customerName = nameInput.value.trim().slice(0, 20);
+      if (!waiterOrderMode && !customerName) {
+        showToast("Scrivi il tuo nome per inviare l'ordine");
+        nameInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        nameInput.focus();
+        return;
+      }
+
+      const sig = items.map((i) => i.name + "x" + i.qty).sort().join("|") + "@" + clientTable;
+      if (lastOrderSig && lastOrderSig.sig === sig && Date.now() - lastOrderSig.ts < 90000) {
+        if (!confirm("Hai appena inviato lo stesso ordine. Vuoi inviarlo di nuovo?")) return;
+      }
+      isSendingOrder = true;
+      lastOrderSig = { sig, ts: Date.now() };
+
+      const hasBar = items.some((i) => i.dept === "bar");
+      const hasCucina = items.some((i) => i.dept === "cucina");
+
+      const nowTs = Date.now();
+      const newOrder = {
+        id: "ord_" + nowTs + "_" + Math.random().toString(36).slice(2, 6),
+        createdAt: nowTs,
+        table: clientTable,
+        time: new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }),
+        statusBar: hasBar ? "attesa" : "none",
+        statusCucina: hasCucina ? "attesa" : "none",
+        deliveredByWaiter: false,
+        paid: false,
+        paidTime: null,
+        source: waiterOrderMode ? "cameriere" : "cliente",
+        customerName: customerName,
+        takenBy: waiterOrderMode ? getWho("cameriere") : "",
+        items: items
+      };
+
+      appState.orders.push(newOrder);
+      clientCart = {};
+      clientOrderingAgain = false;
+      if (waiterOrderMode) {
+        waiterOrderMode = false;
+        nameInput.value = "";
+        switchTab("cameriere");
+        showToast(`Ordine inviato al Tavolo ${newOrder.table}!`);
+      }
+      await syncSingleOrderToCloud(newOrder);
+      await syncTableOccupancyToCloud(newOrder.table, true);
+      isSendingOrder = false;
+    }
+
+    function openClientTableSelector() {
+      if (isClientQrSession && appState.qrMode !== "single_qr") return;
+      const grid = document.getElementById("clientPickGrid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= appState.maxTables; i++) {
+        const isOcc = Boolean(appState.occupiedTables[String(i)]);
+        const btn = document.createElement("div");
+        btn.className = `w-table-box ${isOcc ? "occupato" : "libero"}`;
+        btn.innerHTML = `${i}<span class="w-table-sub">${isOcc ? "Occupato" : "Libero"}</span>`;
+        btn.onclick = () => {
+          clientTable = i;
+          clientOrderingAgain = false;
+          document.getElementById("clientTableModal").classList.remove("open");
+          renderClientView();
+        };
+        grid.appendChild(btn);
+      }
+      document.getElementById("clientTableModal").classList.add("open");
+    }
+
+    // =========================================================================
+    // 2. LOGICA ADMIN
+    // =========================================================================
+    function requestGestoreTab() {
+      if (gestoreUnlocked) {
+        switchTab("gestore");
+      } else {
+        document.getElementById("pwdInput").value = "";
+        document.getElementById("pwdModal").classList.add("open");
+      }
+    }
+
+    function closePwdModal() {
+      document.getElementById("pwdModal").classList.remove("open");
+    }
+
+    function verifyGestorePwd() {
+      const val = document.getElementById("pwdInput").value;
+      firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL, val).then(() => {
+        gestoreUnlocked = true;
+        closePwdModal();
+        switchTab("gestore");
+      }).catch(() => {
+        alert("Password errata.");
+      });
+    }
+
+    function logoutGestore() {
+      gestoreUnlocked = false;
+      firebase.auth().signOut();
+      switchTab("cliente");
+    }
+
+    function changeMaxTables(delta) {
+      appState.maxTables = Math.min(demoCode ? licenseState.maxTables : 50, Math.max(1, appState.maxTables + delta));
+      saveState();
+    }
+
+    let pendingCat = null;
+
+    function escHtml(v) {
+      return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // ---- Categorie a tendina ----
+    function onCatSelChange() {
+      const sel = document.getElementById("newProdCatSel");
+      const inp = document.getElementById("newProdCat");
+      if (sel && inp) inp.style.display = sel.value === "__new__" ? "block" : "none";
+    }
+
+    function renderCatSelect() {
+      const sel = document.getElementById("newProdCatSel");
+      if (!sel) return;
+      const cats = [];
+      appState.products.forEach((p) => {
+        if (p.cat && !cats.includes(p.cat)) cats.push(p.cat);
+      });
+      const sig = cats.join("|");
+      if (sel.dataset.sig === sig && !pendingCat) return;
+      const cur = pendingCat || sel.value;
+      sel.innerHTML = cats.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join("") + `<option value="__new__">➕ Nuova categoria…</option>`;
+      sel.dataset.sig = sig;
+      if (cur && Array.from(sel.options).some((o) => o.value === cur)) sel.value = cur;
+      pendingCat = null;
+      onCatSelChange();
+    }
+
+    // ---- Nomi del personale ----
+    function normNames(v) {
+      if (Array.isArray(v)) return v.filter(Boolean).map(String);
+      if (v && typeof v === "object") return Object.values(v).filter(Boolean).map(String);
+      return [];
+    }
+
+    function getStaffNames(role) {
+      return normNames((appState.staffNames || {})[role]);
+    }
+
+    function setStaffNames(role, list) {
+      appState.staffNames = {
+        camerieri: getStaffNames("camerieri"),
+        cucina: getStaffNames("cucina"),
+        bar: getStaffNames("bar")
+      };
+      appState.staffNames[role] = list;
+      saveState();
+    }
+
+    function addStaffName(role) {
+      const inp = document.getElementById("staffNameInput_" + role);
+      const name = inp.value.trim().slice(0, 30);
+      if (!name) return;
+      const list = getStaffNames(role);
+      if (list.some((n) => n.toLowerCase() === name.toLowerCase())) {
+        showToast("Nome già presente");
+        return;
+      }
+      list.push(name);
+      inp.value = "";
+      setStaffNames(role, list);
+    }
+
+    function removeStaffName(role, idx) {
+      const list = getStaffNames(role);
+      list.splice(idx, 1);
+      setStaffNames(role, list);
+    }
+
+    function renderStaffNamesBox() {
+      const box = document.getElementById("staffNamesBox");
+      if (!box) return;
+      const ae = document.activeElement;
+      if (ae && ae.tagName === "INPUT" && box.contains(ae) && ae.value) return;
+      const groups = [["camerieri", "Camerieri"], ["cucina", "Cucina"], ["bar", "Bar"]];
+      box.innerHTML = groups.map(([k, label]) => {
+        const list = getStaffNames(k);
+        const chips = list.length
+          ? list.map((n, i) => `<span class="badge-dept badge-bar" style="display:inline-flex; gap:8px; align-items:center; margin:0 6px 6px 0; padding:6px 10px; font-size:0.9rem;">${escHtml(n)} <button style="background:none; border:none; color:inherit; font-weight:900; cursor:pointer;" onclick="removeStaffName('${k}', ${i})" aria-label="Elimina ${escHtml(n)}">✕</button></span>`).join("")
+          : `<span style="color:var(--text-muted); font-size:0.85rem;">Nessun nome inserito.</span>`;
+        return `<div style="margin-bottom:16px;"><div style="font-weight:800; margin-bottom:8px;">${label}</div><div style="display:flex; gap:8px; margin-bottom:8px;"><input type="text" id="staffNameInput_${k}" class="input-dark" placeholder="Nome (es. Marco)" /><button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="addStaffName('${k}')">Aggiungi</button></div><div>${chips}</div></div>`;
+      }).join("");
+    }
+
+    // ---- "Chi sei?" nelle schermate cameriere, cucina e bar ----
+    function whoKey(view) {
+      return view === "cameriere" ? "camerieri" : view;
+    }
+
+    function getWho(view) {
+      try { return localStorage.getItem("caffe_museo_who_" + view) || ""; } catch (e) { return ""; }
+    }
+
+    function setWho(view, val) {
+      try { localStorage.setItem("caffe_museo_who_" + view, val); } catch (e) {}
+      showToast(val ? `Ciao ${val}!` : "Nome rimosso");
+    }
+
+    function renderWhoSelects() {
+      ["cucina", "bar", "cameriere"].forEach((view) => {
+        const sel = document.getElementById("whoSel_" + view);
+        if (!sel || document.activeElement === sel) return;
+        const names = getStaffNames(whoKey(view));
+        const cur = getWho(view);
+        const sig = names.join("|") + "#" + cur;
+        if (sel.dataset.sig === sig) return;
+        sel.innerHTML = `<option value="">👤 Chi sei? Scegli il tuo nome</option>` + names.map((n) => `<option value="${escHtml(n)}"${n === cur ? " selected" : ""}>${escHtml(n)}</option>`).join("");
+        sel.dataset.sig = sig;
+      });
+    }
+
+    function readyByLabel(ord) {
+      const parts = [];
+      if (ord.readyByCucina) parts.push("cucina: " + ord.readyByCucina);
+      if (ord.readyByBar) parts.push("bar: " + ord.readyByBar);
+      return parts.length ? `<span class="ticket-meta" style="display:block;">✅ ${escHtml(parts.join(" • "))}</span>` : "";
+    }
+
+    function orderTag(ord) {
+      const same = appState.orders
+        .filter((o) => o.table === ord.table && !o.paid)
+        .sort((a, b) => a.createdAt - b.createdAt);
+      let out = "";
+      if (same.length > 1) {
+        const idx = same.findIndex((o) => o.id === ord.id) + 1;
+        out += ` • <strong style="color:var(--accent);">Ordine ${idx} di ${same.length}</strong>`;
+      }
+      if (ord.customerName) {
+        out += ` • 🙋 <strong>${escHtml(ord.customerName)}</strong>`;
+      }
+      if (ord.source === "cameriere") {
+        out += ` • 👤 ${escHtml(ord.takenBy || "cameriere")}`;
+      }
+      return out;
+    }
+
+    function startWaiterOrder() {
+      if (!selectedDetailTable) return;
+      clientTable = selectedDetailTable;
+      clientCart = {};
+      clientOrderingAgain = true;
+      waiterOrderMode = true;
+      document.getElementById("clientNameInput").value = "";
+      closeTableDetailModal();
+      switchTab("cliente");
+      window.scrollTo(0, 0);
+    }
+
+    function cancelWaiterOrder() {
+      waiterOrderMode = false;
+      document.getElementById("clientNameInput").value = "";
+      clientCart = {};
+      clientOrderingAgain = false;
+      switchTab("cameriere");
+    }
+
+    function setQrMode(mode) {
+      appState.qrMode = mode;
+      saveState();
+    }
+
+    function addNewProduct() {
+      const catSel = document.getElementById("newProdCatSel").value;
+      const cat = (catSel === "__new__" ? document.getElementById("newProdCat").value.trim() : catSel) || "Altro";
+      pendingCat = cat;
+      const dept = document.getElementById("newProdDept").value;
+      const name = document.getElementById("newProdName").value.trim();
+      const price = parseFloat(document.getElementById("newProdPrice").value);
+
+      if (!name || isNaN(price) || price <= 0) {
+        alert("Inserisci nome prodotto e prezzo valido.");
+        return;
+      }
+
+      appState.products.push({
+        id: "p_" + Date.now(),
+        cat,
+        name,
+        price,
+        dept
+      });
+
+      document.getElementById("newProdName").value = "";
+      document.getElementById("newProdPrice").value = "";
+      document.getElementById("newProdCat").value = "";
+      saveState();
+      showToast("Prodotto aggiunto!");
+    }
+
+    function deleteProduct(prodId) {
+      appState.products = appState.products.filter((p) => p.id !== prodId);
+      saveState();
+    }
+
+    function updateGestorePassword() {
+      const np = document.getElementById("newGestorePwd").value.trim();
+      if (np.length < 6) {
+        alert("La password deve avere almeno 6 caratteri.");
+        return;
+      }
+      const u = firebase.auth().currentUser;
+      if (!u || u.email !== GESTORE_EMAIL) {
+        alert("Entra prima come gestore.");
+        return;
+      }
+      u.updatePassword(np).then(() => {
+        document.getElementById("newGestorePwd").value = "";
+        showToast("Password aggiornata!");
+      }).catch(() => {
+        alert("Non riuscito: esci dal gestore, rientra e riprova.");
+      });
+    }
+
+    function renderGestoreView() {
+      renderCatSelect();
+      renderStaffNamesBox();
+      const venueInput = document.getElementById("venueNameInput");
+      if (venueInput && document.activeElement !== venueInput) {
+        venueInput.value = appState.venueName || "";
+      }
+      document.getElementById("gestoreMaxTables").textContent = appState.maxTables;
+      document.getElementById("modePerTable").classList.toggle("selected", appState.qrMode === "per_table");
+      document.getElementById("modeSingleQr").classList.toggle("selected", appState.qrMode === "single_qr");
+
+      const previewBox = document.getElementById("gestoreLogoPreview");
+      const btnRemove = document.getElementById("btnRemoveLogo");
+      if (appState.logoDataUrl) {
+        previewBox.innerHTML = `<img src="${appState.logoDataUrl}" alt="Logo" />`;
+        btnRemove.style.display = "block";
+      } else {
+        previewBox.textContent = "Nessun logo";
+        btnRemove.style.display = "none";
+      }
+
+      if (currentActiveTab === "gestore") {
+        renderQrCodesGrid();
+      }
+
+      const list = document.getElementById("gestoreProductsList");
+      list.innerHTML = "";
+      appState.products.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "admin-prod-item";
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:800;">${p.name} • ${p.price.toFixed(2).replace(".", ",")} €</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">
+              ${p.cat} <span class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}">${p.dept}</span>
+            </div>
+          </div>
+          <button class="btn-del" onclick="deleteProduct('${p.id}')">Elimina</button>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 3. CUCINA E BAR
+    // =========================================================================
+    function toggleItemSquare(orderId, itemIdx, squareNumber) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord || !ord.items[itemIdx]) return;
+
+      const item = ord.items[itemIdx];
+      if (item.doneQty === squareNumber) {
+        item.doneQty = squareNumber - 1;
+      } else {
+        item.doneQty = squareNumber;
+      }
+
+      const dept = item.dept;
+      const deptItems = ord.items.filter((i) => i.dept === dept);
+      const allDone = deptItems.every((i) => (i.doneQty || 0) >= i.qty);
+
+      if (allDone) {
+        if (dept === "cucina" && ord.statusCucina !== "pronto") {
+          ord.statusCucina = "pronto";
+          ord.readyByCucina = getWho("cucina");
+          playAlertSound("pronto");
+        }
+        if (dept === "bar" && ord.statusBar !== "pronto") {
+          ord.statusBar = "pronto";
+          ord.readyByBar = getWho("bar");
+          playAlertSound("pronto");
+        }
+      } else {
+        if (dept === "cucina" && ord.statusCucina === "pronto") ord.statusCucina = "attesa";
+        if (dept === "bar" && ord.statusBar === "pronto") ord.statusBar = "attesa";
+      }
+
+      syncSingleOrderToCloud(ord);
+    }
+
+    function markDeptReadyOrDelivered(orderId, dept) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+
+      const currentStatus = dept === "cucina" ? ord.statusCucina : ord.statusBar;
+
+      if (currentStatus === "attesa") {
+        ord.items.forEach((i) => {
+          if (i.dept === dept) i.doneQty = i.qty;
+        });
+        if (dept === "cucina") { ord.statusCucina = "pronto"; ord.readyByCucina = getWho("cucina"); }
+        if (dept === "bar") { ord.statusBar = "pronto"; ord.readyByBar = getWho("bar"); }
+        playAlertSound("pronto");
+      } else if (currentStatus === "pronto") {
+        if (dept === "cucina") ord.statusCucina = "consegnato";
+        if (dept === "bar") ord.statusBar = "consegnato";
+        showToast(`Tavolo ${ord.table} (${dept}) ritirato!`);
+      }
+
+      syncSingleOrderToCloud(ord);
+    }
+
+    function buildDeptTicketsHTML(dept) {
+      const statusKey = dept === "cucina" ? "statusCucina" : "statusBar";
+      const relevant = appState.orders.filter(
+        (o) => o[statusKey] === "attesa" || o[statusKey] === "pronto"
+      );
+
+      if (relevant.length === 0) {
+        return `<p style="color:var(--text-muted);">Nessun ordine ${dept} in corso.</p>`;
+      }
+
+      return relevant
+        .map((ord) => {
+          const isReady = ord[statusKey] === "pronto";
+          let productsHTML = "";
+
+          ord.items.forEach((item, idx) => {
+            if (item.dept !== dept) return;
+            const doneCount = item.doneQty || 0;
+            let squaresHTML = "";
+            for (let s = 1; s <= item.qty; s++) {
+              const isDone = s <= doneCount;
+              squaresHTML += `<button class="prog-square ${isDone ? "done" : ""}" onclick="toggleItemSquare('${ord.id}', ${idx}, ${s})">✓</button>`;
+            }
+
+            productsHTML += `
+              <div class="ticket-prod-block">
+                <div class="ticket-prod-title">${item.qty}× ${item.name}</div>
+                <div class="progress-squares-row">${squaresHTML}</div>
+              </div>
+            `;
+          });
+
+          return `
+            <div class="ticket-card ${isReady ? "is-ready" : ""}">
+              <div class="ticket-top-row">
+                <div class="ticket-table-line">
+                  <span class="ticket-big-num">${ord.table}</span>
+                  <span class="ticket-meta">tavolo • ${ord.time}${orderTag(ord)}</span>
+                </div>
+                ${isReady ? `<span class="ready-pill-alert">🔔 PRONTO!</span>` : ""}
+              </div>
+              ${productsHTML}
+              <button class="btn-ticket-action" onclick="markDeptReadyOrDelivered('${ord.id}', '${dept}')">
+                ${isReady ? "Consegnato / Chiudi avviso" : "Pronto"}
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderCucinaView() {
+      document.getElementById("cucinaOrdersList").innerHTML = buildDeptTicketsHTML("cucina");
+    }
+
+    function renderBarView() {
+      document.getElementById("barOrdersList").innerHTML = buildDeptTicketsHTML("bar");
+    }
+
+    // =========================================================================
+    // 4. VISTA CAMERIERE
+    // =========================================================================
+    function markOrderDeliveredByWaiter(orderId) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      ord.deliveredByWaiter = true;
+      ord.deliveredBy = getWho("cameriere");
+      if (ord.statusBar !== "none") ord.statusBar = "consegnato";
+      if (ord.statusCucina !== "none") ord.statusCucina = "consegnato";
+      syncSingleOrderToCloud(ord);
+      showToast(`Ordine Tavolo ${ord.table} consegnato!`);
+    }
+
+    function renderCameriereView() {
+      const grid = document.getElementById("waiterTablesGrid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= appState.maxTables; i++) {
+        const isOcc = Boolean(appState.occupiedTables[String(i)]);
+        const box = document.createElement("div");
+        box.className = `w-table-box ${isOcc ? "occupato" : "libero"}`;
+        box.innerHTML = `${i}<span class="w-table-sub">${isOcc ? "Occupato" : "Libero"}</span>`;
+        box.onclick = () => openTableDetail(i);
+        grid.appendChild(box);
+      }
+
+      const list = document.getElementById("cameriereOrdersList");
+      const toDeliverOrders = appState.orders.filter((o) => !o.deliveredByWaiter);
+
+      if (toDeliverOrders.length === 0) {
+        list.innerHTML = `<p style="color:var(--text-muted);">Nessun ordine da consegnare al momento.</p>`;
+        return;
+      }
+
+      list.innerHTML = toDeliverOrders
+        .slice()
+        .reverse()
+        .map((ord) => {
+          const isAnyReady = ord.statusCucina === "pronto" || ord.statusBar === "pronto";
+          return `
+            <div class="ticket-card ${isAnyReady ? "is-ready" : ""}">
+              <div class="ticket-top-row">
+                <div class="ticket-table-line">
+                  <span class="ticket-big-num">${ord.table}</span>
+                  <span class="ticket-meta">tavolo • ${ord.time}${orderTag(ord)}</span>
+                </div>
+                ${readyByLabel(ord)}${isAnyReady ? `<span class="ready-pill-alert">🔔 DA RITIRARE!</span>` : ""}
+              </div>
+              ${ord.items
+                .map((i) => {
+                  const doneCount = i.doneQty || 0;
+                  const deptStatus = i.dept === "cucina" ? ord.statusCucina : ord.statusBar;
+                  return `
+                    <div class="ticket-prod-title" style="font-size:1.1rem; margin-bottom:6px;">
+                      <span><strong>${i.qty}×</strong> ${i.name} (${doneCount}/${i.qty})</span>
+                      <span class="badge-dept ${i.dept === "cucina" ? "badge-cucina" : "badge-bar"}">
+                        ${i.dept} • ${deptStatus}
+                      </span>
+                    </div>
+                  `;
+                })
+                .join("")}
+              <button class="btn-waiter-delivered" onclick="markOrderDeliveredByWaiter('${ord.id}')">
+                ✓ Ordine consegnato
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function openTableDetail(tableNum) {
+      selectedDetailTable = tableNum;
+      const isOcc = Boolean(appState.occupiedTables[String(tableNum)]);
+      document.getElementById("detailModalTitle").textContent = `Tavolo ${tableNum} (${isOcc ? "Occupato" : "Libero"})`;
+
+      const unpaidTableOrders = appState.orders.filter((o) => o.table === tableNum && !o.paid);
+      const body = document.getElementById("detailModalBody");
+      const btnFree = document.getElementById("btnFreeTable");
+
+      if (!isOcc && unpaidTableOrders.length === 0) {
+        body.innerHTML = `<p style="color:var(--text-muted);">Questo tavolo è attualmente libero.</p>`;
+        btnFree.style.display = "none";
+      } else {
+        let total = 0;
+        let html = "";
+        const sortedOrders = unpaidTableOrders.slice().sort((a, b) => a.createdAt - b.createdAt);
+        sortedOrders.forEach((ord, idx) => {
+          let ordTotal = 0;
+          let rows = "";
+          ord.items.forEach((i) => {
+            const sub = i.qty * i.price;
+            ordTotal += sub;
+            rows += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:1.05rem;">
+              <span>${i.qty}× ${i.name} (${i.dept})</span>
+              <span>${sub.toFixed(2).replace(".", ",")} €</span>
+            </div>`;
+          });
+          total += ordTotal;
+          const who = ord.customerName ? ` • 🙋 ${escHtml(ord.customerName)}` : "";
+          html += `<div style="margin-top:${idx ? 14 : 0}px; padding:6px 0; font-weight:800; color:var(--accent); border-bottom:1px solid var(--card-border);">Ordine ${idx + 1} • ${ord.time}${who}</div>` + rows;
+          if (sortedOrders.length > 1) {
+            html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-weight:800;"><span>Totale ordine ${idx + 1}</span><span>${ordTotal.toFixed(2).replace(".", ",")} €</span></div>`;
+          }
+        });
+        html += `<div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--card-border); font-size:1.25rem; font-weight:900; display:flex; justify-content:space-between;">
+          <span>Totale da incassare</span>
+          <span style="color:var(--accent);">${total.toFixed(2).replace(".", ",")} €</span>
+        </div>`;
+        body.innerHTML = html;
+        btnFree.style.display = "block";
+      }
+
+      document.getElementById("tableDetailModal").classList.add("open");
+    }
+
+    function closeTableDetailModal() {
+      document.getElementById("tableDetailModal").classList.remove("open");
+    }
+
+    function freeCurrentDetailTable() {
+      if (!selectedDetailTable) return;
+      const nowTime = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+
+      appState.orders.forEach((o) => {
+        if (o.table === selectedDetailTable && !o.paid) {
+          o.paid = true;
+          o.paidTime = nowTime;
+          o.deliveredByWaiter = true;
+          syncSingleOrderToCloud(o);
+        }
+      });
+
+      if (clientTable === selectedDetailTable) {
+        clientOrderingAgain = false;
+      }
+      syncTableOccupancyToCloud(selectedDetailTable, false);
+      closeTableDetailModal();
+      showToast(`Tavolo ${selectedDetailTable} incassato e liberato!`);
+    }
+
+    // =========================================================================
+    // 5. PAGINA RIEPILOGO ORDINI
+    // =========================================================================
+    function setSummaryFilter(filter) {
+      summaryFilter = filter;
+      document.getElementById("filt-all").classList.toggle("active", filter === "all");
+      document.getElementById("filt-unpaid").classList.toggle("active", filter === "unpaid");
+      document.getElementById("filt-paid").classList.toggle("active", filter === "paid");
+      renderRiepilogoView();
+    }
+
+    function toggleOrderPaidStatus(orderId) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      ord.paid = !ord.paid;
+      ord.paidTime = ord.paid
+        ? new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })
+        : null;
+
+      syncSingleOrderToCloud(ord);
+      const stillUnpaidOnTable = appState.orders.some((o) => o.table === ord.table && !o.paid);
+      syncTableOccupancyToCloud(ord.table, stillUnpaidOnTable);
+      showToast(ord.paid ? `Tavolo ${ord.table} segnato PAGATO!` : `Tavolo ${ord.table} rimesso DA PAGARE`);
+    }
+
+    async function clearPaidHistory() {
+      if (!confirm("Vuoi rimuovere dall'elenco tutti gli ordini già pagati (verdi)?")) return;
+      const paidIds = appState.orders.filter((o) => o.paid).map((o) => o.id);
+      appState.orders = appState.orders.filter((o) => !o.paid);
+      saveLocalCache();
+      renderAllViews();
+      if (useFirebase) {
+        for (const id of paidIds) {
+          try {
+            if (db) await db.ref(`${ROOT}/orders/${id}`).remove();
+            await fetch(`${firebaseConfig.databaseURL}/${ROOT}/orders/${id}.json`, { method: "DELETE" });
+          } catch (e) {}
+        }
+      }
+      showToast("Storico pagati pulito.");
+    }
+
+    function renderRiepilogoView() {
+      let unpaidTotal = 0;
+      let paidTotal = 0;
+
+      appState.orders.forEach((ord) => {
+        const ordSum = ord.items.reduce((s, i) => s + i.qty * i.price, 0);
+        if (ord.paid) paidTotal += ordSum;
+        else unpaidTotal += ordSum;
+      });
+
+      document.getElementById("kpiUnpaidTotal").textContent = `${unpaidTotal.toFixed(2).replace(".", ",")} €`;
+      document.getElementById("kpiPaidTotal").textContent = `${paidTotal.toFixed(2).replace(".", ",")} €`;
+
+      const list = document.getElementById("riepilogoOrdersList");
+      let filtered = appState.orders.slice().reverse();
+
+      if (summaryFilter === "unpaid") {
+        filtered = filtered.filter((o) => !o.paid);
+      } else if (summaryFilter === "paid") {
+        filtered = filtered.filter((o) => o.paid);
+      }
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<p style="color:var(--text-muted);">Nessun ordine presente in questa vista.</p>`;
+        return;
+      }
+
+      list.innerHTML = filtered
+        .map((ord) => {
+          const isPaid = Boolean(ord.paid);
+          const ordSum = ord.items.reduce((s, i) => s + i.qty * i.price, 0);
+
+          return `
+            <div class="ticket-card ${isPaid ? "is-paid" : "is-unpaid"}">
+              <div class="ticket-top-row">
+                <div class="ticket-table-line">
+                  <span class="ticket-big-num">${ord.table}</span>
+                  <span class="ticket-meta">tavolo • ore ${ord.time}</span>
+                </div>
+                ${
+                  isPaid
+                    ? `<span class="paid-pill-badge">✓ PAGATO ${ord.paidTime ? "• " + ord.paidTime : ""}</span>`
+                    : `<span class="unpaid-pill-badge">DA PAGARE</span>`
+                }
+              </div>
+
+              ${ord.items
+                .map(
+                  (i) => `
+                  <div style="display:flex; justify-content:space-between; font-size:1.05rem; padding:4px 0;">
+                    <span><strong>${i.qty}×</strong> ${i.name}</span>
+                    <span>${(i.qty * i.price).toFixed(2).replace(".", ",")} €</span>
+                  </div>
+                `
+                )
+                .join("")}
+
+              <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.15); display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:1.25rem; font-weight:900;">Totale: ${ordSum.toFixed(2).replace(".", ",")} €</span>
+                <button
+                  onclick="toggleOrderPaidStatus('${ord.id}')"
+                  style="padding:10px 16px; border-radius:10px; border:none; font-weight:900; cursor:pointer; background:${isPaid ? "rgba(255,255,255,0.2)" : "var(--green)"}; color:${isPaid ? "#fff" : "#0b0e14"};"
+                >
+                  ${isPaid ? "Segna Da Pagare" : "Incassa / Segna Pagato"}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function updateNavBadges() {
+      const cucinaCount = appState.orders.filter(
+        (o) => o.statusCucina === "attesa" || o.statusCucina === "pronto"
+      ).length;
+      const barCount = appState.orders.filter(
+        (o) => o.statusBar === "attesa" || o.statusBar === "pronto"
+      ).length;
+      const cameriereCount = appState.orders.filter((o) => !o.deliveredByWaiter).length;
+
+      const bCuc = document.getElementById("badgeCucina");
+      const bBar = document.getElementById("badgeBar");
+      const bCam = document.getElementById("badgeCameriere");
+
+      if (bCuc) {
+        bCuc.textContent = cucinaCount;
+        bCuc.style.display = cucinaCount > 0 ? "inline-block" : "none";
+      }
+      if (bBar) {
+        bBar.textContent = barCount;
+        bBar.style.display = barCount > 0 ? "inline-block" : "none";
+      }
+      if (bCam) {
+        bCam.textContent = cameriereCount;
+        bCam.style.display = cameriereCount > 0 ? "inline-block" : "none";
+      }
+    }
+
+    function renderAllViews() {
+      renderWhoSelects();
+      updateNavBadges();
+      renderClientView();
+      renderGestoreView();
+      renderCucinaView();
+      renderBarView();
+      renderCameriereView();
+      renderRiepilogoView();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toastBox");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3000);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>

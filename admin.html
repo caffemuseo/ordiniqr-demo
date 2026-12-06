@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Gestione demo</title>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#0b0f1a;--card:#161c2e;--ink:#f1efe8;--mut:#99a3ba;--acc:#ffc83d;--red:#e5483a;--ok:#3ddc97;--line:#2a3350}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px;max-width:760px;margin:0 auto}
+h1{font-size:1.6rem;margin:8px 0 14px}h2{font-size:1.15rem;margin:26px 0 10px;border-left:5px solid var(--acc);padding-left:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+input{width:100%;font:inherit;padding:12px;border-radius:10px;border:2px solid var(--line);background:#0f1424;color:var(--ink);margin:6px 0}
+button{font:inherit;font-weight:700;padding:11px 14px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#14213d}
+button.bad{color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.mut{color:var(--mut);font-size:.92rem}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.85rem;font-weight:800}
+.live{background:var(--ok);color:#06130d}.dead{background:var(--red);color:#fff}
+pre{white-space:pre-wrap;background:#0f1424;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;font-size:.95rem}
+.err{color:var(--red);font-weight:700}
+</style>
+</head>
+<body>
+<h1>Gestione demo</h1>
+<div id="app"></div>
+<script>
+const firebaseConfig = {
+     apiKey: "AIzaSyADsI3tfUcCX8k-Klh6GEXTTPyxN2ttxns",
+  authDomain: "caffemuseo-demo.firebaseapp.com",
+  databaseURL: "https://caffemuseo-demo-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "caffemuseo-demo",
+  storageBucket: "caffemuseo-demo.firebasestorage.app",
+  messagingSenderId: "74448366761",
+  appId: "1:74448366761:web:3f60e8e4762f341e678db8"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+    };
+const ADMIN_EMAIL = "admin@caffemuseo.it";
+const DEFAULT_SITE = "https://caffemuseo.github.io/ordiniqr/";
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+let user = null, licenses = {}, lastResult = "", err = "", busy = false, offset = 0;
+db.ref(".info/serverTimeOffset").on("value", (s) => { offset = s.val() || 0; });
+
+function esc(v){return String(v).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function now(){return Date.now()+offset;}
+function site(){try{return localStorage.getItem("demo_site")||DEFAULT_SITE;}catch(e){return DEFAULT_SITE;}}
+function rnd(chars,n){const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,(x)=>chars[x%chars.length]).join("");}
+function slug(v){return v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"").slice(0,16);}
+function left(ms){const l=ms-now();if(l<=0)return null;const d=Math.floor(l/864e5),h=Math.floor(l%864e5/36e5),m=Math.floor(l%36e5/6e4);return d+"g "+h+"h "+m+"m";}
+
+firebase.auth().onAuthStateChanged((u)=>{
+  user=u&&u.email===ADMIN_EMAIL?u:null;
+  if(u&&!user){firebase.auth().signOut();err="Questo account non e' l'amministratore.";}
+  if(user){db.ref("licenses").on("value",(s)=>{licenses=s.val()||{};render();},(e)=>{err="Lettura non riuscita: controlla le regole.";render();});}
+  render();
+});
+
+function login(){
+  err="";
+  firebase.auth().signInWithEmailAndPassword(ADMIN_EMAIL,document.getElementById("pw").value).catch(()=>{err="Password errata.";render();});
+}
+function setSite(){try{localStorage.setItem("demo_site",document.getElementById("site").value.trim());}catch(e){}render();}
+
+async function createDemo(){
+  if(busy)return;
+  const name=document.getElementById("n").value.trim();
+  const days=Math.max(1,parseInt(document.getElementById("d").value,10)||5);
+  const tables=Math.min(50,Math.max(1,parseInt(document.getElementById("t").value,10)||10));
+  let code=slug(name);
+  if(!code){err="Scrivi il nome del locale.";render();return;}
+  busy=true;err="";render();
+  try{
+    const ex=await db.ref("licenses/"+code).once("value");
+    if(ex.exists())code=code.slice(0,13)+rnd("0123456789",3);
+    const pin=rnd("0123456789",6), pass=rnd("abcdefghjkmnpqrstuvwxyz23456789",8);
+    const sec=firebase.initializeApp(firebaseConfig,"sec"+Date.now());
+    await sec.auth().createUserWithEmailAndPassword("staff-"+code+"@demo.caffemuseo.it",pin);
+    await sec.auth().signOut();
+    await sec.auth().createUserWithEmailAndPassword("gestore-"+code+"@demo.caffemuseo.it",pass);
+    await sec.auth().signOut();
+    await db.ref("licenses/"+code).set({name:name,createdAt:now(),expiresAt:now()+days*864e5,maxTables:tables});
+    const base=site().split("?")[0];
+    lastResult="Demo "+name+" ("+days+" giorni, max "+tables+" tavoli)\n\nLink staff e gestore:\n"+base+"?demo="+code+"\n\nPIN staff (cucina, bar, camerieri): "+pin+"\nPassword gestore: "+pass+"\n\nI QR dei tavoli si stampano dalla sezione Gestore.";
+  }catch(e){err="Creazione non riuscita: "+(e.code||e.message);}
+  busy=false;render();
+}
+function addDays(code,d){const l=licenses[code]||{};const base=Math.max(l.expiresAt||0,now());db.ref("licenses/"+code+"/expiresAt").set(base+d*864e5);}
+function closeNow(code){db.ref("licenses/"+code+"/expiresAt").set(now()-1000);}
+function wipe(code){if(document.getElementById("w_"+code).dataset.ok!=="1"){document.getElementById("w_"+code).dataset.ok="1";document.getElementById("w_"+code).textContent="Conferma: elimina tutto";return;}db.ref("demos/"+code).remove().then(()=>db.ref("licenses/"+code).remove());}
+function copyRes(){navigator.clipboard&&navigator.clipboard.writeText(lastResult);document.getElementById("cp").textContent="Copiato!";}
+
+function render(){
+  const a=document.getElementById("app");
+  if(!user){a.innerHTML='<div class="card"><p class="mut">Accedi come amministratore.</p><input id="pw" type="password" placeholder="Password" onkeydown="if(event.keyCode==13)login()"><button class="pri" onclick="login()">Entra</button>'+(err?'<p class="err">'+esc(err)+'</p>':'')+'</div>';return;}
+  const keys=Object.keys(licenses).sort((x,y)=>(licenses[y].createdAt||0)-(licenses[x].createdAt||0));
+  let h='<h2>Nuova demo</h2><div class="card"><input id="n" placeholder="Nome del locale (es. Bar Rossi)"><div class="row"><div><span class="mut">Giorni</span><input id="d" type="number" value="5"></div><div><span class="mut">Tavoli massimi</span><input id="t" type="number" value="10"></div></div><button class="pri" onclick="createDemo()" '+(busy?'disabled':'')+'>'+(busy?'Creo...':'Crea demo')+'</button>'+(err?'<p class="err">'+esc(err)+'</p>':'')+'</div>';
+  if(lastResult)h+='<div class="card"><b>Da inviare al bar</b><pre>'+esc(lastResult)+'</pre><button id="cp" onclick="copyRes()">Copia testo</button><p class="mut">PIN e password non vengono mostrati di nuovo: salvali ora.</p></div>';
+  h+='<h2>Demo attive</h2>';
+  if(!keys.length)h+='<p class="mut">Nessuna demo.</p>';
+  keys.forEach((k)=>{const l=licenses[k],rest=left(l.expiresAt||0);
+    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
+  h+='<h2>Indirizzo della pagina demo</h2><div class="card"><input id="site" value="'+esc(site())+'"><button onclick="setSite()">Salva</button><p class="mut">E\' l\'indirizzo a cui viene aggiunto ?demo=codice.</p></div><button class="bad" onclick="firebase.auth().signOut()">Esci</button>';
+  a.innerHTML=h;
+}
+render();
+setInterval(()=>{if(user)render();},60000);
+</script>
+</body>
+</html>
