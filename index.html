@@ -630,6 +630,33 @@
       cursor: pointer;
     }
 
+    .admin-cat-group {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .admin-cat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      font-weight: 900;
+      font-size: 1.05rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border-left: 5px solid transparent;
+    }
+    .admin-cat-header.cat-theme-0 { background: rgba(251, 191, 36, 0.16); border-left-color: #fbbf24; color: #fde68a; }
+    .admin-cat-header.cat-theme-1 { background: rgba(56, 189, 248, 0.16); border-left-color: #38bdf8; color: #bae6fd; }
+    .admin-cat-header.cat-theme-2 { background: rgba(251, 146, 60, 0.16); border-left-color: #fb923c; color: #fed7aa; }
+    .admin-cat-header.cat-theme-3 { background: rgba(16, 185, 129, 0.16); border-left-color: #10b981; color: #a7f3d0; }
+    .admin-cat-header.cat-theme-4 { background: rgba(192, 132, 252, 0.16); border-left-color: #c084fc; color: #e9d5ff; }
+
     .admin-prod-item {
       display: flex;
       justify-content: space-between;
@@ -639,6 +666,37 @@
       gap: 8px;
     }
     .admin-prod-item:last-child { border-bottom: none; }
+
+    .admin-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-move {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }
+    .btn-move:hover:not(:disabled),
+    .btn-move:active:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-move:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+    }
 
     .badge-dept {
       font-size: 0.7rem;
@@ -1150,7 +1208,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v5)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v6)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1228,7 +1286,7 @@
       <button class="btn-primary-full" onclick="addNewProduct()">+ Aggiungi Prodotto</button>
     </div>
 
-    <div class="admin-box no-print" id="gestoreProductsList"></div>
+    <div class="no-print" id="gestoreProductsList"></div>
 
     <div class="section-heading no-print">Personale (nomi)</div>
     <div class="admin-box no-print" id="staffNamesBox"></div>
@@ -2806,13 +2864,24 @@
         return;
       }
 
-      appState.products.push({
+      const newProd = {
         id: "p_" + Date.now(),
         cat,
         name,
         price,
         dept
+      };
+
+      // Se la categoria esiste già, inserisce il prodotto subito dopo l'ultimo prodotto di quella categoria
+      let lastIdxInCat = -1;
+      appState.products.forEach((p, idx) => {
+        if ((p.cat || "Altro") === cat) lastIdxInCat = idx;
       });
+      if (lastIdxInCat >= 0) {
+        appState.products.splice(lastIdxInCat + 1, 0, newProd);
+      } else {
+        appState.products.push(newProd);
+      }
 
       document.getElementById("newProdName").value = "";
       document.getElementById("newProdPrice").value = "";
@@ -2823,6 +2892,74 @@
 
     function deleteProduct(prodId) {
       appState.products = appState.products.filter((p) => p.id !== prodId);
+      saveState();
+    }
+
+    function getOrderedCategories() {
+      const cats = [];
+      appState.products.forEach((p) => {
+        const c = p.cat || "Altro";
+        if (!cats.includes(c)) cats.push(c);
+      });
+      return cats;
+    }
+
+    function rebuildProductsByCategoryOrder(catOrder, groupedMap) {
+      const next = [];
+      catOrder.forEach((c) => {
+        (groupedMap[c] || []).forEach((p) => next.push(p));
+      });
+      appState.products = next;
+    }
+
+    function moveProductInCategory(prodId, direction) {
+      const cats = getOrderedCategories();
+      const grouped = {};
+      cats.forEach((c) => { grouped[c] = []; });
+      appState.products.forEach((p) => {
+        const c = p.cat || "Altro";
+        grouped[c].push(p);
+      });
+
+      let moved = false;
+      for (const c of cats) {
+        const arr = grouped[c];
+        const idx = arr.findIndex((p) => p.id === prodId);
+        if (idx !== -1) {
+          const targetIdx = idx + direction;
+          if (targetIdx >= 0 && targetIdx < arr.length) {
+            const tmp = arr[idx];
+            arr[idx] = arr[targetIdx];
+            arr[targetIdx] = tmp;
+            moved = true;
+          }
+          break;
+        }
+      }
+
+      if (moved) {
+        rebuildProductsByCategoryOrder(cats, grouped);
+        saveState();
+      }
+    }
+
+    function moveCategory(catIndex, direction) {
+      const cats = getOrderedCategories();
+      const targetIdx = catIndex + direction;
+      if (targetIdx < 0 || targetIdx >= cats.length) return;
+
+      const grouped = {};
+      cats.forEach((c) => { grouped[c] = []; });
+      appState.products.forEach((p) => {
+        const c = p.cat || "Altro";
+        grouped[c].push(p);
+      });
+
+      const tmp = cats[catIndex];
+      cats[catIndex] = cats[targetIdx];
+      cats[targetIdx] = tmp;
+
+      rebuildProductsByCategoryOrder(cats, grouped);
       saveState();
     }
 
@@ -2877,20 +3014,54 @@
 
       const list = document.getElementById("gestoreProductsList");
       list.innerHTML = "";
-      appState.products.forEach((p) => {
-        const row = document.createElement("div");
-        row.className = "admin-prod-item";
-        row.innerHTML = `
-          <div>
-            <div style="font-weight:800;">${p.name} • ${p.price.toFixed(2).replace(".", ",")} €</div>
-            <div style="font-size:0.8rem; color:var(--text-muted);">
-              ${p.cat} <span class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}">${p.dept}</span>
+
+      const categories = getOrderedCategories();
+      if (categories.length === 0) {
+        list.innerHTML = `<div class="admin-box" style="color:var(--text-muted);">Nessun prodotto inserito.</div>`;
+      } else {
+        categories.forEach((cat, catIdx) => {
+          const catProducts = appState.products.filter((p) => (p.cat || "Altro") === cat);
+          const themeIdx = catIdx % 5;
+
+          const groupCard = document.createElement("div");
+          groupCard.className = "admin-cat-group";
+
+          const header = document.createElement("div");
+          header.className = `admin-cat-header cat-theme-${themeIdx}`;
+          header.innerHTML = `
+            <div>
+              <span>${escHtml(cat)}</span>
+              <span style="font-size:0.78rem; opacity:0.8; margin-left:6px; font-weight:700;">(${catProducts.length})</span>
             </div>
-          </div>
-          <button class="btn-del" onclick="deleteProduct('${p.id}')">Elimina</button>
-        `;
-        list.appendChild(row);
-      });
+            <div class="admin-actions-row">
+              <button type="button" class="btn-move" title="Sposta categoria su" ${catIdx === 0 ? "disabled" : ""} onclick="moveCategory(${catIdx}, -1)">▲</button>
+              <button type="button" class="btn-move" title="Sposta categoria giù" ${catIdx === categories.length - 1 ? "disabled" : ""} onclick="moveCategory(${catIdx}, 1)">▼</button>
+            </div>
+          `;
+          groupCard.appendChild(header);
+
+          catProducts.forEach((p, prodIdx) => {
+            const row = document.createElement("div");
+            row.className = "admin-prod-item";
+            row.innerHTML = `
+              <div style="min-width:0; flex:1;">
+                <div style="font-weight:800;">${escHtml(p.name)} • ${p.price.toFixed(2).replace(".", ",")} €</div>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
+                  Reparto: <span class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}">${escHtml(p.dept)}</span>
+                </div>
+              </div>
+              <div class="admin-actions-row">
+                <button type="button" class="btn-move" title="Sposta prodotto su" ${prodIdx === 0 ? "disabled" : ""} onclick="moveProductInCategory('${p.id}', -1)">▲</button>
+                <button type="button" class="btn-move" title="Sposta prodotto giù" ${prodIdx === catProducts.length - 1 ? "disabled" : ""} onclick="moveProductInCategory('${p.id}', 1)">▼</button>
+                <button type="button" class="btn-del" onclick="deleteProduct('${p.id}')">Elimina</button>
+              </div>
+            `;
+            groupCard.appendChild(row);
+          });
+
+          list.appendChild(groupCard);
+        });
+      }
     }
 
     // =========================================================================
