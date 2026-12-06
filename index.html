@@ -2020,7 +2020,7 @@ const app = initializeApp(firebaseConfig);
       if (currentLoc.startsWith("http")) {
         urlInput.value = currentLoc;
       } else {
-        urlInput.value = "https://caffemuseo.github.io/ordiniqr/";
+        urlInput.value = "https://caffemuseo.github.io/ordiniqr-demo/";
       }
 
       const params = new URLSearchParams(window.location.search);
@@ -2113,7 +2113,7 @@ const app = initializeApp(firebaseConfig);
       if (!grid) return;
 
       let baseUrl = document.getElementById("publishedSiteUrlInput").value.trim();
-      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordiniqr/";
+      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordiniqr-demo/";
       baseUrl = baseUrl.split("?")[0];
 
       grid.innerHTML = "";
