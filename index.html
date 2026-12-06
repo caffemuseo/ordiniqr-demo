@@ -1708,7 +1708,7 @@
 
     if (useFirebase) {
       firebase.initializeApp(firebaseConfig);
-      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(() => {});
       db = firebase.database();
 
       db.ref(".info/connected").on("value", (snap) => {
@@ -1757,7 +1757,9 @@
           return;
         }
         authReady = true;
-        gestoreUnlocked = Boolean(validUser) && validUser.email === GESTORE_EMAIL;
+        if (validUser && validUser.email === GESTORE_EMAIL) {
+          gestoreUnlocked = true;
+        }
         if (ordersUnsub) { ordersUnsub(); ordersUnsub = null; }
         cloudRoot.__staff = Boolean(validUser);
         cloudRoot.__ordersLoaded = false;
@@ -1793,7 +1795,7 @@
     // =========================================================================
     // SCRITTURE ATOMICHE SU CLOUD (SDK + REST BACKUP)
     // =========================================================================
-    function saveSettingsToCloud() {
+    async function saveSettingsToCloud() {
       if (useFirebase && !isGestoreActuallyAuthenticated()) {
         requestGestoreTab();
         showToast("Inserisci la password Admin per salvare le modifiche.");
@@ -1801,7 +1803,14 @@
       }
       lastLocalWriteAt = Date.now();
       saveLocalCache();
+      renderAllViews();
       if (useFirebase && db) {
+        const u = firebase.auth().currentUser;
+        if ((!u || u.email !== GESTORE_EMAIL) && sessionGestorePwd) {
+          try {
+            await firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL, sessionGestorePwd);
+          } catch (e) {}
+        }
         const settingsPayload = {
           maxTables: demoCode ? Math.min(appState.maxTables, licenseState.maxTables) : appState.maxTables,
           qrMode: appState.qrMode,
@@ -1812,7 +1821,6 @@
         };
         db.ref(ROOT + "/settings").set(settingsPayload, handleFirebaseError);
       }
-      renderAllViews();
     }
 
     async function syncSingleOrderToCloud(orderObj) {
@@ -2542,18 +2550,26 @@
     // =========================================================================
     // 2. LOGICA ADMIN
     // =========================================================================
+    let sessionGestorePwd = "";
+
     function isGestoreActuallyAuthenticated() {
-      if (!useFirebase) return gestoreUnlocked;
+      if (gestoreUnlocked) return true;
+      if (!useFirebase) return false;
       const u = firebase.auth().currentUser;
-      return Boolean(u) && u.email === GESTORE_EMAIL;
+      if (Boolean(u) && u.email === GESTORE_EMAIL) {
+        gestoreUnlocked = true;
+        return true;
+      }
+      return false;
     }
 
     function requestGestoreTab() {
       if (isGestoreActuallyAuthenticated()) {
         gestoreUnlocked = true;
+        document.getElementById("staffPinOverlay").classList.remove("open");
+        document.getElementById("pwdModal").classList.remove("open");
         switchTab("gestore");
       } else {
-        gestoreUnlocked = false;
         const inp = document.getElementById("pwdInput");
         inp.value = "";
         document.getElementById("pwdModal").classList.add("open");
@@ -2561,9 +2577,11 @@
       }
     }
 
-    function closePwdModal() {
+    function closePwdModal(skipPinCheck = false) {
       document.getElementById("pwdModal").classList.remove("open");
-      checkStaffPinGate();
+      if (!skipPinCheck && !gestoreUnlocked) {
+        checkStaffPinGate();
+      }
     }
 
     function verifyGestorePwd() {
@@ -2571,7 +2589,9 @@
       if (!val) return;
       firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL, val).then(() => {
         gestoreUnlocked = true;
-        closePwdModal();
+        sessionGestorePwd = val;
+        document.getElementById("staffPinOverlay").classList.remove("open");
+        closePwdModal(true);
         switchTab("gestore");
         showToast("Accesso Admin attivo!");
       }).catch((err) => {
@@ -2584,6 +2604,7 @@
 
     function logoutGestore() {
       gestoreUnlocked = false;
+      sessionGestorePwd = "";
       if (useFirebase && firebase.auth().currentUser && firebase.auth().currentUser.email === GESTORE_EMAIL) {
         firebase.auth().signOut().catch(() => {});
       }
