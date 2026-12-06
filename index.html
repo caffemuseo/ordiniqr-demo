@@ -1129,7 +1129,7 @@
     </div>
 
     <div id="clientNameRow" style="padding:12px 16px 0;">
-      <input type="text" id="clientNameInput" class="input-dark" maxlength="20" placeholder="Il tuo nome (obbligatorio)" autocomplete="given-name" />
+      <input type="text" id="clientNameInput" class="input-dark" maxlength="20" placeholder="Il tuo nome (obbligatorio)" autocomplete="off" name="ordine-nome-cliente" autocapitalize="words" spellcheck="false" />
     </div>
     <div id="clientCatalogContainer"></div>
   </section>
@@ -1394,7 +1394,7 @@
     // =========================================================================
     // ---- MODALITA' DEMO: si attiva aprendo la pagina con ?demo=codice ----
     const DEMO_ENABLED = true;
-    const DEMO_CONTACT = "Contattaci per attivare la versione completa telemiki@gmail.com.";
+    const DEMO_CONTACT = "Contattaci per attivare la versione completa.";
     const demoCode = DEMO_ENABLED ? (new URLSearchParams(location.search).get("demo") || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) : "";
     const ROOT = demoCode ? "demos/" + demoCode : "caffemuseo_live";
     const LOCAL_KEY = "caffe_museo_qr_v7" + (demoCode ? "_" + demoCode : "");
@@ -1454,17 +1454,14 @@
     // CONFIGURAZIONE FIREBASE + DOPPIO CANALE (REALTIME SDK + REST FALLBACK)
     // =========================================================================
     const firebaseConfig = {
-     apiKey: "AIzaSyADsI3tfUcCX8k-Klh6GEXTTPyxN2ttxns",
-  authDomain: "caffemuseo-demo.firebaseapp.com",
-  databaseURL: "https://caffemuseo-demo-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "caffemuseo-demo",
-  storageBucket: "caffemuseo-demo.firebasestorage.app",
-  messagingSenderId: "74448366761",
-  appId: "1:74448366761:web:3f60e8e4762f341e678db8"
-};
-
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+      apiKey: "AIzaSyAqSR5Gt3-CgoECG8s3zM-_QE_43Xy4ycg",
+      authDomain: "ordiniqr-4a217.firebaseapp.com",
+      databaseURL: "https://ordiniqr-4a217-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "ordiniqr-4a217",
+      storageBucket: "ordiniqr-4a217.firebasestorage.app",
+      messagingSenderId: "40225881624",
+      appId: "1:40225881624:web:5d7cd2330d567be7cd8d6d"
+    };
 
     // Account creati in Firebase > Authentication (Email/Password)
     const STAFF_EMAIL = demoCode ? "staff-" + demoCode + "@demo.caffemuseo.it" : "staff@caffemuseo.it";
@@ -2020,7 +2017,7 @@ const app = initializeApp(firebaseConfig);
       if (currentLoc.startsWith("http")) {
         urlInput.value = currentLoc;
       } else {
-        urlInput.value = "https://caffemuseo.github.io/ordiniqr-demo/";
+        urlInput.value = "https://caffemuseo.github.io/ordiniqr/";
       }
 
       const params = new URLSearchParams(window.location.search);
@@ -2113,7 +2110,7 @@ const app = initializeApp(firebaseConfig);
       if (!grid) return;
 
       let baseUrl = document.getElementById("publishedSiteUrlInput").value.trim();
-      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordiniqr-demo/";
+      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordiniqr/";
       baseUrl = baseUrl.split("?")[0];
 
       grid.innerHTML = "";
