@@ -1208,7 +1208,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v9)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v10)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1298,7 +1298,7 @@
   <section id="view-cucina" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Cucina</h1>
-      <button class="btn-sound-test" onclick="unlockAudio(); playAlertSound('nuovo'); showToast('Audio attivo!');">🔔 Attiva / Prova Audio</button>
+      <button class="btn-sound-test" onclick="enableStaffAlerts()">🔔 Attiva Audio e Notifiche</button>
     </div>
     <div class="who-row"><select id="whoSel_cucina" class="input-dark" onchange="setWho('cucina', this.value)"></select></div>
     <div class="orders-feed" id="cucinaOrdersList"></div>
@@ -1308,7 +1308,7 @@
   <section id="view-bar" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Bar</h1>
-      <button class="btn-sound-test" onclick="unlockAudio(); playAlertSound('nuovo'); showToast('Audio attivo!');">🔔 Attiva / Prova Audio</button>
+      <button class="btn-sound-test" onclick="enableStaffAlerts()">🔔 Attiva Audio e Notifiche</button>
     </div>
     <div class="who-row"><select id="whoSel_bar" class="input-dark" onchange="setWho('bar', this.value)"></select></div>
     <div class="orders-feed" id="barOrdersList"></div>
@@ -1318,7 +1318,7 @@
   <section id="view-cameriere" class="view-section">
     <div class="dept-header-row">
       <h1 class="page-big-title" style="margin:0;">Cameriere</h1>
-      <button class="btn-sound-test" onclick="unlockAudio(); playAlertSound('nuovo'); showToast('Audio attivo!');">🔔 Attiva / Prova Audio</button>
+      <button class="btn-sound-test" onclick="enableStaffAlerts()">🔔 Attiva Audio e Notifiche</button>
     </div>
 
     <div class="who-row"><select id="whoSel_cameriere" class="input-dark" onchange="setWho('cameriere', this.value)"></select></div>
@@ -1670,6 +1670,16 @@
           try { navigator.vibrate([250, 100, 250, 100, 350]); } catch (e) {}
         }
         if (msg) showToast(msg);
+
+        const cleanTitle = (msg || "Aggiornamento Ordini").replace(/^🔔\s*/, "");
+        const venueLabel = (appState.venueName || "").trim();
+        sendSystemPopupNotification(
+          venueLabel ? `${venueLabel} • ${cleanTitle}` : cleanTitle,
+          beep === "pronto"
+            ? "Tocca per aprire la schermata e ritirare l'ordine."
+            : "Tocca per visualizzare i dettagli dell'ordine.",
+          `ordine-${beep}-${Date.now()}`
+        );
       }
     }
 
@@ -1981,6 +1991,75 @@
     }
 
     // =========================================================================
+    // NOTIFICHE POPUP DI SISTEMA (CELLULARE / TABLET / PC)
+    // =========================================================================
+    async function requestSystemNotificationPermission(silent = false) {
+      if (!("Notification" in window)) {
+        if (!silent) showToast("Notifiche popup non supportate da questo browser.");
+        return false;
+      }
+      if (Notification.permission === "granted") {
+        return true;
+      }
+      if (Notification.permission === "denied") {
+        if (!silent) {
+          alert("Le notifiche sono bloccate nelle impostazioni del browser per questo sito. Sbloccale dall'icona del lucchetto nella barra dell'indirizzo.");
+        }
+        return false;
+      }
+      try {
+        const res = await Notification.requestPermission();
+        return res === "granted";
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function enableStaffAlerts() {
+      unlockAudio();
+      playAlertSound("nuovo");
+      const granted = await requestSystemNotificationPermission(false);
+      if (granted) {
+        showToast("Audio e notifiche popup attivi!");
+        sendSystemPopupNotification(
+          "Notifiche attive",
+          "Riceverai qui gli avvisi di nuovi ordini e piatti pronti.",
+          "test-alert"
+        );
+      } else {
+        showToast("Audio attivo!");
+      }
+    }
+
+    function sendSystemPopupNotification(title, bodyText, tagName = "ordini-alert") {
+      if (isClientQrSession) return;
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      try {
+        const opts = {
+          body: bodyText,
+          icon: appState.logoDataUrl || "icon-192.png",
+          badge: appState.logoDataUrl || "icon-192.png",
+          tag: tagName,
+          renotify: true,
+          vibrate: [250, 100, 250, 100, 350],
+          requireInteraction: false
+        };
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.ready.then((reg) => {
+            if (reg && reg.showNotification) {
+              reg.showNotification(title, opts).catch(() => {});
+            }
+          }).catch(() => {});
+        }
+        const n = new Notification(title, opts);
+        n.onclick = function () {
+          try { window.focus(); } catch (e) {}
+          this.close();
+        };
+      } catch (e) {}
+    }
+
+    // =========================================================================
     // AUDIO NOTIFICA
     // =========================================================================
     let audioCtx = null;
@@ -2191,6 +2270,8 @@
         syncPinInputsUI();
         document.getElementById("pinErrorMsg").textContent = "";
         document.getElementById("staffPinOverlay").classList.remove("open");
+        unlockAudio();
+        requestSystemNotificationPermission(true);
         showToast("Accesso Staff sbloccato!");
       }).catch((err) => {
         pinUnlockInProgress = false;
