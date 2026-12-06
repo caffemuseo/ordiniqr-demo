@@ -1208,7 +1208,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v6)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v7)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1291,24 +1291,7 @@
     <div class="section-heading no-print">Personale (nomi)</div>
     <div class="admin-box no-print" id="staffNamesBox"></div>
 
-    <div class="section-heading no-print">PIN Accesso Staff (Cucina, Bar, Cameriere)</div>
-    <div class="admin-box no-print">
-      <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;">
-        Richiesto a chi apre l'app senza QR tavolo. I clienti al tavolo entrano senza PIN.
-      </p>
-      <div style="display:flex; gap:8px;">
-        <input type="text" inputmode="numeric" maxlength="6" id="newStaffPinInput" class="input-dark" placeholder="Il PIN staff (6 cifre) si cambia da Firebase" />
-        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateStaffPin()">Salva PIN</button>
-      </div>
-    </div>
 
-    <div class="section-heading no-print">Password Admin (Sezione Admin)</div>
-    <div class="admin-box no-print">
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="newGestorePwd" class="input-dark" placeholder="Nuova password gestore (minimo 6 caratteri)" />
-        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="updateGestorePassword()">Salva</button>
-      </div>
-    </div>
   </section>
 
   <!-- 3. PAGINA CUCINA -->
