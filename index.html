@@ -1208,7 +1208,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v7)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v8)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2926,6 +2926,29 @@
       }
     }
 
+    function changeCategoryDept(catName, newDept) {
+      let changed = false;
+      appState.products.forEach((p) => {
+        if ((p.cat || "Altro") === catName && p.dept !== newDept) {
+          p.dept = newDept;
+          changed = true;
+        }
+      });
+      if (changed) {
+        saveState();
+        showToast(`Categoria "${catName}" spostata su ${newDept.toUpperCase()}!`);
+      }
+    }
+
+    function changeProductDept(prodId, newDept) {
+      const prod = appState.products.find((p) => p.id === prodId);
+      if (prod && prod.dept !== newDept) {
+        prod.dept = newDept;
+        saveState();
+        showToast(`"${prod.name}" spostato su ${newDept.toUpperCase()}!`);
+      }
+    }
+
     function moveCategory(catIndex, direction) {
       const cats = getOrderedCategories();
       const targetIdx = catIndex + direction;
@@ -3009,14 +3032,28 @@
           const groupCard = document.createElement("div");
           groupCard.className = "admin-cat-group";
 
+          const allCucina = catProducts.length > 0 && catProducts.every((p) => p.dept === "cucina");
+          const allBar = catProducts.length > 0 && catProducts.every((p) => p.dept === "bar");
+          const catDeptValue = allCucina ? "cucina" : (allBar ? "bar" : "misto");
+
           const header = document.createElement("div");
           header.className = `admin-cat-header cat-theme-${themeIdx}`;
+          header.style.flexWrap = "wrap";
           header.innerHTML = `
-            <div>
+            <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:140px;">
               <span>${escHtml(cat)}</span>
-              <span style="font-size:0.78rem; opacity:0.8; margin-left:6px; font-weight:700;">(${catProducts.length})</span>
+              <span style="font-size:0.78rem; opacity:0.8; font-weight:700;">(${catProducts.length})</span>
             </div>
             <div class="admin-actions-row">
+              <select
+                title="Reparto dell'intera categoria"
+                onchange="if(this.value!=='misto') changeCategoryDept('${escHtml(cat).replace(/'/g, "\'")}', this.value)"
+                style="background:var(--bg); color:var(--text); border:1px solid var(--card-border); border-radius:8px; padding:5px 8px; font-size:0.78rem; font-weight:800; cursor:pointer;"
+              >
+                ${catDeptValue === "misto" ? `<option value="misto" selected>Reparto: MISTO</option>` : ""}
+                <option value="bar" ${catDeptValue === "bar" ? "selected" : ""}>BAR</option>
+                <option value="cucina" ${catDeptValue === "cucina" ? "selected" : ""}>CUCINA</option>
+              </select>
               <button type="button" class="btn-move" title="Sposta categoria su" ${catIdx === 0 ? "disabled" : ""} onclick="moveCategory(${catIdx}, -1)">▲</button>
               <button type="button" class="btn-move" title="Sposta categoria giù" ${catIdx === categories.length - 1 ? "disabled" : ""} onclick="moveCategory(${catIdx}, 1)">▼</button>
             </div>
@@ -3029,8 +3066,16 @@
             row.innerHTML = `
               <div style="min-width:0; flex:1;">
                 <div style="font-weight:800;">${escHtml(p.name)} • ${p.price.toFixed(2).replace(".", ",")} €</div>
-                <div style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;">
-                  Reparto: <span class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}">${escHtml(p.dept)}</span>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px; display:flex; align-items:center; gap:6px;">
+                  <span>Reparto:</span>
+                  <select
+                    onchange="changeProductDept('${p.id}', this.value)"
+                    class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}"
+                    style="border:1px solid currentColor; cursor:pointer; padding:2px 6px;"
+                  >
+                    <option value="bar" style="background:#0b0e14; color:#38bdf8;" ${p.dept === "bar" ? "selected" : ""}>BAR</option>
+                    <option value="cucina" style="background:#0b0e14; color:#fb923c;" ${p.dept === "cucina" ? "selected" : ""}>CUCINA</option>
+                  </select>
                 </div>
               </div>
               <div class="admin-actions-row">
