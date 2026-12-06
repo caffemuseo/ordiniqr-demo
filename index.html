@@ -1402,7 +1402,7 @@
     const DEFAULT_STATE = {
       password: "1234",
       staffPin: "1234",
-      maxTables: 20,
+      maxTables: 6,
       qrMode: "per_table",
       venueName: "Caffè Museo",
       logoDataUrl: "",
@@ -1486,7 +1486,7 @@
       return `${firebaseConfig.databaseURL}/${path}.json?t=${Date.now()}${tok}`;
     }
 
-    let licenseState = { loaded: false, exists: false, expiresAt: 0, maxTables: 10, name: "" };
+    let licenseState = { loaded: false, exists: false, expiresAt: 0, maxTables: 6, name: "" };
     let serverOffset = 0;
 
     function demoNow() {
@@ -1689,6 +1689,7 @@
 
     if (useFirebase) {
       firebase.initializeApp(firebaseConfig);
+      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
       db = firebase.database();
 
       db.ref(".info/connected").on("value", (snap) => {
@@ -1704,8 +1705,15 @@
         });
         db.ref("licenses/" + demoCode).on("value", (snap) => {
           const v = snap.val() || {};
-          licenseState = { loaded: true, exists: snap.exists(), expiresAt: Number(v.expiresAt) || 0, maxTables: Number(v.maxTables) || 10, name: v.name || "" };
+          licenseState = { loaded: true, exists: snap.exists(), expiresAt: Number(v.expiresAt) || 0, maxTables: Number(v.maxTables) || 6, name: v.name || "" };
+          if (licenseState.name && !appState.venueName) {
+            appState.venueName = licenseState.name;
+          }
+          if (appState.maxTables > licenseState.maxTables) {
+            appState.maxTables = licenseState.maxTables;
+          }
           updateDemoUI();
+          renderAllViews();
         }, handleFirebaseError);
         setInterval(updateDemoUI, 30000);
       }
@@ -1723,13 +1731,17 @@
       }, handleFirebaseError);
 
       firebase.auth().onAuthStateChanged((user) => {
+        const validUser = user && (user.email === STAFF_EMAIL || user.email === GESTORE_EMAIL) ? user : null;
+        if (user && !validUser) {
+          firebase.auth().signOut().catch(() => {});
+        }
         authReady = true;
-        gestoreUnlocked = Boolean(user) && user.email === GESTORE_EMAIL;
+        gestoreUnlocked = Boolean(validUser) && validUser.email === GESTORE_EMAIL;
         if (ordersUnsub) { ordersUnsub(); ordersUnsub = null; }
-        cloudRoot.__staff = Boolean(user);
+        cloudRoot.__staff = Boolean(validUser);
         cloudRoot.__ordersLoaded = false;
         ordersSyncReady = false;
-        if (user) {
+        if (validUser) {
           const ordersRef = db.ref(ROOT + "/orders");
           const cb = (snap) => {
             cloudRoot.orders = snap.val() || {};
@@ -1933,23 +1945,29 @@
     // =========================================================================
     let currentPinBuffer = "";
 
+    let pinUnlockInProgress = false;
+
     function isStaffAuthorized() {
       if (!useFirebase) return true;
-      return Boolean(firebase.auth().currentUser);
+      const u = firebase.auth().currentUser;
+      return Boolean(u) && (u.email === STAFF_EMAIL || u.email === GESTORE_EMAIL);
     }
 
     function checkStaffPinGate() {
-      if (isClientQrSession) {
+      if (isClientQrSession || pinUnlockInProgress) {
         document.getElementById("staffPinOverlay").classList.remove("open");
         return;
       }
       if (!authReady) return;
+      const overlay = document.getElementById("staffPinOverlay");
       if (!isStaffAuthorized()) {
-        currentPinBuffer = "";
-        updatePinDots();
-        document.getElementById("staffPinOverlay").classList.add("open");
+        if (!overlay.classList.contains("open")) {
+          currentPinBuffer = "";
+          updatePinDots();
+          overlay.classList.add("open");
+        }
       } else {
-        document.getElementById("staffPinOverlay").classList.remove("open");
+        overlay.classList.remove("open");
       }
     }
 
@@ -1971,12 +1989,15 @@
 
       if (currentPinBuffer.length === STAFF_PIN_LEN) {
         const pin = currentPinBuffer;
+        pinUnlockInProgress = true;
         firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL, pin).then(() => {
+          pinUnlockInProgress = false;
           currentPinBuffer = "";
           updatePinDots();
           document.getElementById("staffPinOverlay").classList.remove("open");
           showToast("Accesso Staff sbloccato!");
         }).catch(() => {
+          pinUnlockInProgress = false;
           document.getElementById("pinErrorMsg").textContent = "PIN errato, riprova.";
           setTimeout(() => {
             currentPinBuffer = "";
@@ -2037,8 +2058,8 @@
         checkStaffPinGate();
         if (vParam && ["cliente", "cucina", "bar", "cameriere", "riepilogo"].includes(vParam)) {
           switchTab(vParam);
-        } else if (appState.qrMode === "single_qr") {
-          openClientTableSelector();
+        } else {
+          switchTab("cameriere");
         }
       }
       renderAllViews();
@@ -2414,8 +2435,8 @@
 
     function logoutGestore() {
       gestoreUnlocked = false;
-      firebase.auth().signOut();
-      switchTab("cliente");
+      switchTab("cameriere");
+      showToast("Sezione Admin bloccata");
     }
 
     function changeMaxTables(delta) {
