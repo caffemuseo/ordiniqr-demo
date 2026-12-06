@@ -1150,7 +1150,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin</h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v5)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1797,8 +1797,10 @@
     // =========================================================================
     async function saveSettingsToCloud() {
       if (useFirebase && !isGestoreActuallyAuthenticated()) {
-        requestGestoreTab();
-        showToast("Inserisci la password Admin per salvare le modifiche.");
+        if (currentActiveTab !== "gestore") {
+          requestGestoreTab();
+        }
+        showToast("Sessione Admin scaduta: esci con Blocca e rientra.");
         return;
       }
       lastLocalWriteAt = Date.now();
