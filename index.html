@@ -939,6 +939,12 @@
       font-weight: 900;
       font-size: 1.15rem;
       cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn-waiter-delivered.pending-delivery {
+      background: var(--accent);
+      color: #0b0e14;
+      box-shadow: 0 4px 16px rgba(251, 191, 36, 0.4);
     }
 
     .waiter-tables-grid {
@@ -1233,7 +1239,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v11)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v12)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -3432,10 +3438,14 @@
         .slice()
         .reverse()
         .map((ord) => {
-          const isAnyReady = ord.statusCucina === "pronto" || ord.statusBar === "pronto";
+          const isCucinaDone = ord.statusCucina === "pronto" || ord.statusCucina === "consegnato";
+          const isBarDone = ord.statusBar === "pronto" || ord.statusBar === "consegnato";
+          const isAnyReady = isCucinaDone || isBarDone;
           const statusBadgeHtml = isAnyReady
             ? `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`
             : `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
+          const bottomBtnClass = isAnyReady ? "btn-waiter-delivered pending-delivery" : "btn-waiter-delivered";
+          const bottomBtnText = isAnyReady ? "⏳ Ordine in attesa di consegna" : "✓ Ordine consegnato";
           return `
             <div class="ticket-card ${isAnyReady ? "is-ready" : ""}">
               <div class="ticket-top-row" style="flex-wrap:wrap; gap:8px;">
@@ -3462,8 +3472,8 @@
                   `;
                 })
                 .join("")}
-              <button class="btn-waiter-delivered" onclick="markOrderDeliveredByWaiter('${ord.id}')">
-                ✓ Ordine consegnato
+              <button class="${bottomBtnClass}" onclick="markOrderDeliveredByWaiter('${ord.id}')">
+                ${bottomBtnText}
               </button>
             </div>
           `;
