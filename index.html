@@ -1180,9 +1180,10 @@
 
     <div class="section-heading no-print">Numero di tavoli</div>
     <div class="table-counter-row no-print">
-      <button class="btn-step-minus" onclick="changeMaxTables(-1)">−</button>
-      <span class="big-num-display" id="gestoreMaxTables">20</span>
-      <button class="btn-step-plus" onclick="changeMaxTables(1)">+</button>
+      <button class="btn-step-minus" type="button" onclick="changeMaxTables(-1)">−</button>
+      <input type="number" id="gestoreMaxTablesInput" min="1" max="50" value="6" onchange="setMaxTablesDirect(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}" style="width:92px; text-align:center; font-size:2.2rem; font-weight:900; background:var(--card); color:var(--text); border:1.5px solid var(--card-border); border-radius:14px; padding:6px;" />
+      <span class="big-num-display" id="gestoreMaxTables" style="display:none;">20</span>
+      <button class="btn-step-plus" type="button" onclick="changeMaxTables(1)">+</button>
     </div>
     <p class="helper-text no-print">Solo il gestore cambia il numero dei tavoli (fino a 50).</p>
 
@@ -1322,7 +1323,7 @@
       <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:14px;">
         Inserisci la password del gestore per modificare tavoli, logo e prodotti.
       </p>
-      <input type="password" id="pwdInput" autocomplete="new-password" class="input-dark" placeholder="Password..." style="margin-bottom:12px;" />
+      <input type="password" id="pwdInput" autocomplete="new-password" class="input-dark" placeholder="Password..." onkeydown="if(event.key==='Enter'){event.preventDefault();verifyGestorePwd();}" style="margin-bottom:12px;" />
       <div style="display:flex; gap:10px;">
         <button class="btn-step-minus" style="flex:1; width:auto;" onclick="closePwdModal()">Annulla</button>
         <button class="btn-primary-full" style="flex:1;" onclick="verifyGestorePwd()">Entra</button>
@@ -1786,6 +1787,11 @@
     // SCRITTURE ATOMICHE SU CLOUD (SDK + REST BACKUP)
     // =========================================================================
     function saveSettingsToCloud() {
+      if (useFirebase && !isGestoreActuallyAuthenticated()) {
+        requestGestoreTab();
+        showToast("Inserisci la password Admin per salvare le modifiche.");
+        return;
+      }
       lastLocalWriteAt = Date.now();
       saveLocalCache();
       if (useFirebase && db) {
@@ -1990,8 +1996,15 @@
 
     function focusPinKeyboardInput() {
       const inp = document.getElementById("staffPinKeyboardInput");
-      if (inp && document.getElementById("staffPinOverlay").classList.contains("open")) {
-        setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
+      const overlay = document.getElementById("staffPinOverlay");
+      if (inp && overlay && overlay.classList.contains("open")) {
+        [10, 80, 220, 450].forEach((ms) => {
+          setTimeout(() => {
+            if (overlay.classList.contains("open")) {
+              try { inp.focus(); } catch (e) {}
+            }
+          }, ms);
+        });
       }
     }
 
@@ -2091,22 +2104,31 @@
       focusPinKeyboardInput();
     }
 
-    // Intercetta i tasti fisici anche se il focus non e' dentro l'input
+    // Intercetta i tasti fisici (riga numeri + tastierino numerico) anche senza focus sull'input
     document.addEventListener("keydown", (e) => {
       const overlay = document.getElementById("staffPinOverlay");
       if (!overlay || !overlay.classList.contains("open")) return;
       if (document.activeElement && document.activeElement.id === "staffPinKeyboardInput") return;
+      let digit = null;
       if (/^[0-9]$/.test(e.key)) {
+        digit = e.key;
+      } else if (/^(Digit|Numpad)[0-9]$/.test(e.code || "")) {
+        digit = e.code.slice(-1);
+      }
+      if (digit !== null) {
         e.preventDefault();
-        pressPinKey(e.key);
+        pressPinKey(digit);
       } else if (e.key === "Backspace") {
         e.preventDefault();
         backspacePinInput();
       } else if (e.key === "Escape" || e.key === "Delete") {
         e.preventDefault();
         clearPinInput();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        submitCurrentPin();
       }
-    });
+    }, true);
 
     function updateStaffPin() {
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
@@ -2499,12 +2521,22 @@
     // =========================================================================
     // 2. LOGICA ADMIN
     // =========================================================================
+    function isGestoreActuallyAuthenticated() {
+      if (!useFirebase) return gestoreUnlocked;
+      const u = firebase.auth().currentUser;
+      return Boolean(u) && u.email === GESTORE_EMAIL;
+    }
+
     function requestGestoreTab() {
-      if (gestoreUnlocked) {
+      if (isGestoreActuallyAuthenticated()) {
+        gestoreUnlocked = true;
         switchTab("gestore");
       } else {
-        document.getElementById("pwdInput").value = "";
+        gestoreUnlocked = false;
+        const inp = document.getElementById("pwdInput");
+        inp.value = "";
         document.getElementById("pwdModal").classList.add("open");
+        setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
       }
     }
 
@@ -2513,13 +2545,18 @@
     }
 
     function verifyGestorePwd() {
-      const val = document.getElementById("pwdInput").value;
+      const val = document.getElementById("pwdInput").value.trim();
+      if (!val) return;
       firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL, val).then(() => {
         gestoreUnlocked = true;
         closePwdModal();
         switchTab("gestore");
-      }).catch(() => {
-        alert("Password errata.");
+        showToast("Accesso Admin attivo!");
+      }).catch((err) => {
+        const msg = (err && err.code === "auth/user-not-found")
+          ? "Utente gestore non trovato in Firebase (" + GESTORE_EMAIL + ")."
+          : "Password Admin errata (usa la password gestore, non il PIN staff).";
+        alert(msg);
       });
     }
 
@@ -2531,6 +2568,17 @@
 
     function changeMaxTables(delta) {
       appState.maxTables = Math.min(demoCode ? licenseState.maxTables : 50, Math.max(1, appState.maxTables + delta));
+      saveState();
+    }
+
+    function setMaxTablesDirect(rawVal) {
+      const parsed = parseInt(rawVal, 10);
+      if (isNaN(parsed)) {
+        renderGestoreView();
+        return;
+      }
+      const maxAllowed = demoCode ? licenseState.maxTables : 50;
+      appState.maxTables = Math.min(maxAllowed, Math.max(1, parsed));
       saveState();
     }
 
@@ -2757,6 +2805,11 @@
         venueInput.value = appState.venueName || "";
       }
       document.getElementById("gestoreMaxTables").textContent = appState.maxTables;
+      const maxInp = document.getElementById("gestoreMaxTablesInput");
+      if (maxInp && document.activeElement !== maxInp) {
+        maxInp.max = demoCode ? licenseState.maxTables : 50;
+        maxInp.value = appState.maxTables;
+      }
       document.getElementById("modePerTable").classList.toggle("selected", appState.qrMode === "per_table");
       document.getElementById("modeSingleQr").classList.toggle("selected", appState.qrMode === "single_qr");
 
