@@ -754,6 +754,13 @@
       transition: all 0.25s ease;
     }
 
+    .ticket-card.is-partial {
+      background: #431407;
+      border-color: var(--orange);
+      border-top-color: var(--orange);
+      box-shadow: 0 0 20px rgba(251, 146, 60, 0.28);
+    }
+
     .ticket-card.is-ready {
       background: var(--red-dark);
       border-color: var(--red);
@@ -795,6 +802,9 @@
       font-weight: 600;
       color: var(--text-muted);
     }
+    .ticket-card.is-partial .ticket-meta {
+      color: #fed7aa;
+    }
     .ticket-card.is-ready .ticket-meta,
     .ticket-card.is-unpaid .ticket-meta {
       color: #fca5a5;
@@ -831,6 +841,12 @@
       background: rgba(251, 191, 36, 0.16);
       border: 1.5px solid var(--accent);
       color: var(--accent);
+    }
+    .waiter-status-pill.partial {
+      background: var(--orange);
+      border: 1.5px solid #fed7aa;
+      color: #0b0e14;
+      box-shadow: 0 0 12px rgba(251, 146, 60, 0.45);
     }
     .waiter-status-pill.deliver {
       background: #fde047;
@@ -940,6 +956,11 @@
       font-size: 1.15rem;
       cursor: pointer;
       transition: all 0.2s ease;
+    }
+    .btn-waiter-delivered.partial-delivery {
+      background: var(--orange);
+      color: #0b0e14;
+      box-shadow: 0 4px 16px rgba(251, 146, 60, 0.4);
     }
     .btn-waiter-delivered.pending-delivery {
       background: var(--accent);
@@ -1181,6 +1202,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v16</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1239,7 +1261,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted); vertical-align:middle;">(v13)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v16)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1483,12 +1505,12 @@
     // =========================================================================
     // STATO APPLICAZIONE (INIZIALIZZATO PER PRIMO)
     // =========================================================================
-    // ---- MODALITA' DEMO: si attiva aprendo la pagina con ?demo=codice ----
+    // ---- VERSIONE DEMO MULTI-LOCALE (PULIZIA PAGATI OGNI 2 GIORNI) ----
     const DEMO_ENABLED = true;
     const DEMO_CONTACT = "Contattaci per attivare la versione completa.";
-    const demoCode = DEMO_ENABLED ? (new URLSearchParams(location.search).get("demo") || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20) : "";
-    const ROOT = demoCode ? "demos/" + demoCode : "caffemuseo_live";
-    const LOCAL_KEY = "caffe_museo_qr_v7" + (demoCode ? "_" + demoCode : "");
+    const demoCode = new URLSearchParams(window.location.search).get("demo") || "demo1";
+    const ROOT = "demos/" + demoCode;
+    const LOCAL_KEY = "caffe_museo_qr_v7";
 
     const DEFAULT_STATE = {
       password: "1234",
@@ -1545,13 +1567,13 @@
     // CONFIGURAZIONE FIREBASE + DOPPIO CANALE (REALTIME SDK + REST FALLBACK)
     // =========================================================================
     const firebaseConfig = {
-      apiKey: "AIzaSyADsI3tfUcCX8k-Klh6GEXTTPyxN2ttxns",
-      authDomain: "caffemuseo-demo.firebaseapp.com",
-      databaseURL: "https://caffemuseo-demo-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "caffemuseo-demo",
-      storageBucket: "caffemuseo-demo.firebasestorage.app",
-      messagingSenderId: "74448366761",
-      appId: "1:74448366761:web:3f60e8e4762f341e678db8"
+      apiKey: "AIzaSyAqSR5Gt3-CgoECG8s3zM-_QE_43Xy4ycg",
+      authDomain: "ordiniqr-4a217.firebaseapp.com",
+      databaseURL: "https://ordiniqr-4a217-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "ordiniqr-4a217",
+      storageBucket: "ordiniqr-4a217.firebasestorage.app",
+      messagingSenderId: "40225881624",
+      appId: "1:40225881624:web:5d7cd2330d567be7cd8d6d"
     };
 
     // Account creati in Firebase > Authentication (Email/Password)
@@ -1751,6 +1773,7 @@
             };
           });
           ordersSyncReady = true;
+          setTimeout(() => autoPurgeOldPaidOrders(), 1500);
         } else if (prevOrdersJson !== nextOrdersJson) {
           notifyOrderChanges(appState.orders, incomingOrders);
         }
@@ -2380,14 +2403,30 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    // Pulisce vecchi Service Worker in cache se presenti
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistrations().then((regs) => {
-        for (const r of regs) {
-          r.update().catch(() => {});
+    // Pulizia automatica vecchi Service Worker e Cache del browser per aggiornamento immediato a v14
+    (async function purgeOldCachesAndSW() {
+      const APP_VER = "v16";
+      try {
+        let hadSW = false;
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          if (regs && regs.length > 0) {
+            hadSW = true;
+            await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
+          }
         }
-      }).catch(() => {});
-    }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          if (keys && keys.length > 0) {
+            await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+          }
+        }
+        if (hadSW && sessionStorage.getItem("sw_purged_" + APP_VER) !== "1") {
+          sessionStorage.setItem("sw_purged_" + APP_VER, "1");
+          window.location.reload();
+        }
+      } catch (e) {}
+    })();
 
     // =========================================================================
     // INIZIALIZZAZIONE
@@ -2398,7 +2437,7 @@
       if (currentLoc.startsWith("http")) {
         urlInput.value = currentLoc;
       } else {
-        urlInput.value = "https://caffemuseo.github.io/ordiniqr-demo/";
+        urlInput.value = "https://caffemuseo.github.io/ordiniqr/";
       }
 
       const params = new URLSearchParams(window.location.search);
@@ -2492,7 +2531,7 @@
       if (!grid) return;
 
       let baseUrl = document.getElementById("publishedSiteUrlInput").value.trim();
-      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordiniqr-demo/";
+      if (!baseUrl) baseUrl = "https://caffemuseo.github.io/ordiniqr/";
       baseUrl = baseUrl.split("?")[0];
 
       grid.innerHTML = "";
@@ -3438,16 +3477,32 @@
         .slice()
         .reverse()
         .map((ord) => {
-          const isCucinaDone = ord.statusCucina === "pronto" || ord.statusCucina === "consegnato";
-          const isBarDone = ord.statusBar === "pronto" || ord.statusBar === "consegnato";
-          const isAnyReady = (isCucinaDone || isBarDone) && !ord.deliveredByWaiter;
-          const statusBadgeHtml = isAnyReady
-            ? `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`
-            : `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
-          const bottomBtnClass = isAnyReady ? "btn-waiter-delivered pending-delivery" : "btn-waiter-delivered";
-          const bottomBtnText = isAnyReady ? "⏳ Ordine in attesa di consegna — Clicca per consegnare" : "✓ Ordine consegnato";
+          const hasCucina = ord.statusCucina && ord.statusCucina !== "none";
+          const hasBar = ord.statusBar && ord.statusBar !== "none";
+          const isCucinaDone = !hasCucina || ord.statusCucina === "pronto" || ord.statusCucina === "consegnato";
+          const isBarDone = !hasBar || ord.statusBar === "pronto" || ord.statusBar === "consegnato";
+          const isAllReady = (hasCucina || hasBar) && isCucinaDone && isBarDone && !ord.deliveredByWaiter;
+          const isPartialReady = !isAllReady && ((hasCucina && isCucinaDone) || (hasBar && isBarDone)) && !ord.deliveredByWaiter;
+
+          let cardStateClass = "";
+          let statusBadgeHtml = `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
+          let bottomBtnClass = "btn-waiter-delivered";
+          let bottomBtnText = "✓ Ordine consegnato";
+
+          if (isAllReady) {
+            cardStateClass = "is-ready";
+            statusBadgeHtml = `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`;
+            bottomBtnClass = "btn-waiter-delivered pending-delivery";
+            bottomBtnText = "🔔 Ordine pronto — Clicca per consegnare";
+          } else if (isPartialReady) {
+            cardStateClass = "is-partial";
+            statusBadgeHtml = `<span class="waiter-status-pill partial">🟠 In attesa di prodotti</span>`;
+            bottomBtnClass = "btn-waiter-delivered partial-delivery";
+            bottomBtnText = "🟠 In attesa di prodotti — Clicca per consegnare";
+          }
+
           return `
-            <div class="ticket-card ${isAnyReady ? "is-ready" : ""}">
+            <div class="ticket-card ${cardStateClass}">
               <div class="ticket-top-row" style="flex-wrap:wrap; gap:8px;">
                 <div class="ticket-table-line">
                   <span class="ticket-big-num">${ord.table}</span>
@@ -3574,6 +3629,37 @@
       const stillUnpaidOnTable = appState.orders.some((o) => o.table === ord.table && !o.paid);
       syncTableOccupancyToCloud(ord.table, stillUnpaidOnTable);
       showToast(ord.paid ? `Tavolo ${ord.table} segnato PAGATO!` : `Tavolo ${ord.table} rimesso DA PAGARE`);
+    }
+
+    let autoPurgeDoneInSession = false;
+    async function autoPurgeOldPaidOrders() {
+      if (autoPurgeDoneInSession || isClientQrSession || !useFirebase) return;
+      const u = firebase.auth().currentUser;
+      if (!u) return;
+      autoPurgeDoneInSession = true;
+
+      // 2 giorni per le versioni demo, 30 giorni per la versione ufficiale
+      const maxAgeDays = DEMO_ENABLED ? 2 : 30;
+      const cutoffTs = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
+
+      const oldPaidOrders = appState.orders.filter(
+        (o) => o && o.paid === true && Number(o.createdAt) > 0 && Number(o.createdAt) < cutoffTs
+      );
+      if (oldPaidOrders.length === 0) return;
+
+      const oldIds = new Set(oldPaidOrders.map((o) => o.id));
+      appState.orders = appState.orders.filter((o) => !oldIds.has(o.id));
+      saveLocalCache();
+      renderAllViews();
+
+      for (const id of oldIds) {
+        try {
+          if (db) await db.ref(`${ROOT}/orders/${id}`).remove();
+          if (!sdkConnected) {
+            await fetch(await restUrl(`${ROOT}/orders/${id}`), { method: "DELETE" });
+          }
+        } catch (e) {}
+      }
     }
 
     async function clearPaidHistory() {
