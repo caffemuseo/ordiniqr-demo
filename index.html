@@ -1681,7 +1681,9 @@
       if (String(err.code || err.message).toUpperCase().includes("PERMISSION_DENIED")) {
         dbPermissionError = true;
         updateDbConnectionLed(false, "Errore Permessi DB");
-        alert("⚠️ ATTENZIONE FIREBASE: Le regole del database stanno bloccando la sincronizzazione! Vai su Firebase Console > Realtime Database > Regole e imposta .read: true e .write: true.");
+        let who = "nessuno";
+        try { if (firebase.auth().currentUser) who = firebase.auth().currentUser.email; } catch (e) {}
+        alert("⚠️ Il database ha rifiutato l'operazione.\n\nDettaglio: " + (err.message || err.code) + "\nAccesso attuale: " + who + "\nPercorso dati: " + ROOT + "\n\nControlla: regole pubblicate, demo non scaduta, accesso come gestore per le impostazioni.");
       }
     }
 
