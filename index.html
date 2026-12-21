@@ -1207,7 +1207,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v19</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v20</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1248,6 +1248,14 @@
     <div id="clientNameRow" style="padding:12px 16px 0;">
       <input type="text" id="clientNameInput" class="input-dark" maxlength="20" placeholder="Il tuo nome (obbligatorio)" autocomplete="off" name="ordine-nome-cliente" autocapitalize="words" spellcheck="false" />
     </div>
+    <div style="padding:10px 16px 0;">
+      <input type="text" id="orderNoteInput" class="input-dark" maxlength="120" placeholder="📝 Note: senza zucchero, cottura media, allergie..." autocomplete="off" spellcheck="false" />
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+        <button type="button" onclick="addNoteChip('Senza glutine')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">Senza glutine</button>
+        <button type="button" onclick="addNoteChip('Senza lattosio')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">Senza lattosio</button>
+        <button type="button" onclick="addNoteChip('Allergia: ')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">⚠️ Allergia...</button>
+      </div>
+    </div>
     <div id="clientCatalogContainer"></div>
   </section>
 
@@ -1267,7 +1275,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v19)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v20)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2480,7 +2488,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v19";
+    const APP_VER = "v20";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -2800,6 +2808,35 @@
       }
     }
 
+    function addNoteChip(text) {
+      const inp = document.getElementById("orderNoteInput");
+      const cur = inp.value.trim();
+      if (cur.toLowerCase().includes(text.trim().toLowerCase())) { inp.focus(); return; }
+      inp.value = (cur ? cur + ", " : "") + text;
+      inp.focus();
+    }
+    function noteHTML(ord) {
+      return ord.note ? `<div style="margin:8px 0; padding:10px 12px; border-radius:10px; background:#7c2d12; color:#fff7ed; font-weight:900; font-size:1.05rem;">📝 ${escHtml(ord.note)}</div>` : "";
+    }
+    async function cancelOrder(orderId) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      const label = isTakeaway(ord) ? `asporto di ${ord.customerName || ""} (ritiro ${ord.pickupTime || ""})` : `ordine del Tavolo ${ord.table}`;
+      const itemsTxt = ord.items.map((i) => i.qty + "× " + i.name).join(", ");
+      if (!confirm(`Annullare ${label}?\n\n${itemsTxt}\n\nSparisce da cucina, bar e conto.`)) return;
+      appState.orders = appState.orders.filter((o) => o.id !== orderId);
+      pendingQueue = pendingQueue.filter((q) => q.order.id !== orderId);
+      savePendingQueue(); saveLocalCache(); renderAllViews();
+      if (useFirebase && db) {
+        try { await db.ref(`${ROOT}/orders/${orderId}`).remove(); }
+        catch (e) { handleFirebaseError(e); }
+      }
+      if (!isTakeaway(ord) && !appState.orders.some((o) => !isTakeaway(o) && o.table === ord.table && !o.paid)) {
+        syncTableOccupancyToCloud(ord.table, false);
+      }
+      closeTableDetailModal();
+      showToast("🗑️ Ordine annullato");
+    }
     async function submitClientOrder() {
       const items = [];
       Object.entries(clientCart).forEach(([id, qty]) => {
@@ -2861,11 +2898,13 @@
         source: takeawayMode ? "asporto" : (waiterOrderMode ? "cameriere" : "cliente"),
         customerName: customerName,
         takenBy: waiterOrderMode ? getWho("cameriere") : "",
+        note: document.getElementById("orderNoteInput").value.trim().slice(0, 120),
         items: items
       };
 
       const wasTakeaway = takeawayMode;
       newOrder.pendingSync = true;
+      document.getElementById("orderNoteInput").value = "";
       appState.orders.push(newOrder);
       queuePendingOrder(newOrder, wasTakeaway ? null : newOrder.table);
       if (!wasTakeaway) appState.occupiedTables[String(newOrder.table)] = true;
@@ -3549,6 +3588,7 @@
                 </div>
                 ${isReady ? `<span class="ready-pill-alert">🔔 PRONTO!</span>` : ""}
               </div>
+              ${noteHTML(ord)}
               ${productsHTML}
               <button class="btn-ticket-action" onclick="markDeptReadyOrDelivered('${ord.id}', '${dept}')">
                 ${isReady ? "Consegnato / Chiudi avviso" : "Pronto"}
@@ -3641,6 +3681,7 @@
                   ${readyByLabel(ord)}
                 </div>
               </div>
+              ${noteHTML(ord)}
               ${ord.items
                 .map((i) => {
                   const doneCount = i.doneQty || 0;
@@ -3658,6 +3699,7 @@
               <button class="${bottomBtnClass}" onclick="markOrderDeliveredByWaiter('${ord.id}')">
                 ${isTakeaway(ord) ? bottomBtnText.replace("consegnare", "consegnare al cliente").replace("consegnato", "consegnato al cliente") : bottomBtnText}
               </button>
+              <button onclick="cancelOrder('${ord.id}')" style="margin-top:8px; width:100%; padding:9px; border-radius:10px; border:1px solid var(--red,#e5483a); background:transparent; color:var(--red,#e5483a); font-weight:800; cursor:pointer;">🗑️ Annulla ordine</button>
               ${isTakeaway(ord) ? `<button class="btn-ticket-action" style="background:${ord.paid ? "rgba(255,255,255,0.2)" : "var(--green)"}; color:${ord.paid ? "#fff" : "#0b0e14"};" onclick="toggleOrderPaidStatus('${ord.id}')">${ord.paid ? "✓ Pagato — tocca per annullare" : "💶 Incassa asporto"}</button>` : ""}
             </div>
           `;
@@ -3694,7 +3736,7 @@
           });
           total += ordTotal;
           const who = ord.customerName ? ` • 🙋 ${escHtml(ord.customerName)}` : "";
-          html += `<div style="margin-top:${idx ? 14 : 0}px; padding:6px 0; font-weight:800; color:var(--accent); border-bottom:1px solid var(--card-border);">Ordine ${idx + 1} • ${ord.time}${who}</div>` + rows;
+          html += `<div style="margin-top:${idx ? 14 : 0}px; padding:6px 0; font-weight:800; color:var(--accent); border-bottom:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center;"><span>Ordine ${idx + 1} • ${ord.time}${who}</span><button onclick="cancelOrder('${ord.id}')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--red,#e5483a); background:transparent; color:var(--red,#e5483a); font-weight:800; cursor:pointer;">🗑️ Annulla</button></div>` + noteHTML(ord) + rows;
           if (sortedOrders.length > 1) {
             html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-weight:800;"><span>Totale ordine ${idx + 1}</span><span>${ordTotal.toFixed(2).replace(".", ",")} €</span></div>`;
           }
@@ -3856,6 +3898,7 @@
                 }
               </div>
 
+              ${noteHTML(ord)}
               ${ord.items
                 .map(
                   (i) => `
