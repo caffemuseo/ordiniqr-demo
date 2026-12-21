@@ -1207,7 +1207,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v20</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v21</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1275,7 +1275,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v20)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v21)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2488,7 +2488,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v20";
+    const APP_VER = "v21";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -2743,24 +2743,27 @@
         const themeIdx = catIndex % 5;
         const banner = document.createElement("div");
         banner.className = `client-cat-banner cat-theme-${themeIdx}`;
-        banner.innerHTML = `<span>${cat}</span>`;
+        banner.innerHTML = `<span>${escHtml(cat)}</span>`;
         catalogContainer.appendChild(banner);
 
         appState.products
           .filter((p) => p.cat === cat)
           .forEach((prod) => {
-            const qty = clientCart[prod.id] || 0;
+            const soldOut = Boolean(prod.soldOut);
+            if (soldOut && clientCart[prod.id]) delete clientCart[prod.id];
+            const qty = soldOut ? 0 : (clientCart[prod.id] || 0);
             const card = document.createElement("div");
             card.className = `product-row-card ${qty > 0 ? "selected" : ""}`;
+            if (soldOut) card.style.opacity = "0.45";
             card.innerHTML = `
               <div class="prod-details">
-                <div class="prod-title">${prod.name}</div>
+                <div class="prod-title">${escHtml(prod.name)}${soldOut ? ' <span style="background:#e5483a; color:#fff; font-size:0.72rem; font-weight:900; padding:2px 8px; border-radius:999px; vertical-align:middle;">ESAURITO</span>' : ""}</div>
                 <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €</div>
               </div>
               <div class="stepper-group">
-                <button class="btn-step-minus" onclick="updateClientQty('${prod.id}', -1)">−</button>
+                <button class="btn-step-minus" ${soldOut ? "disabled" : ""} onclick="updateClientQty('${prod.id}', -1)">−</button>
                 <span class="step-count">${qty}</span>
-                <button class="btn-step-plus" onclick="updateClientQty('${prod.id}', 1)">+</button>
+                <button class="btn-step-plus" ${soldOut ? "disabled" : ""} onclick="updateClientQty('${prod.id}', 1)">+</button>
               </div>
             `;
             catalogContainer.appendChild(card);
@@ -2776,6 +2779,8 @@
     }
 
     function updateClientQty(prodId, delta) {
+      const prod = appState.products.find((p) => p.id === prodId);
+      if (prod && prod.soldOut) { showToast("Prodotto esaurito"); return; }
       const current = clientCart[prodId] || 0;
       const next = Math.max(0, current + delta);
       if (next === 0) {
@@ -2841,7 +2846,7 @@
       const items = [];
       Object.entries(clientCart).forEach(([id, qty]) => {
         const prod = appState.products.find((p) => p.id === id);
-        if (prod && qty > 0) {
+        if (prod && qty > 0 && !prod.soldOut) {
           items.push({
             id: "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
             name: prod.name,
@@ -3265,6 +3270,13 @@
       showToast("Prodotto aggiunto!");
     }
 
+    function toggleSoldOut(prodId) {
+      const prod = appState.products.find((p) => p.id === prodId);
+      if (!prod) return;
+      prod.soldOut = !prod.soldOut;
+      saveState();
+      showToast(prod.soldOut ? `🚫 "${prod.name}" segnato ESAURITO` : `✅ "${prod.name}" di nuovo disponibile`);
+    }
     function deleteProduct(prodId) {
       appState.products = appState.products.filter((p) => p.id !== prodId);
       saveState();
@@ -3457,7 +3469,7 @@
             row.className = "admin-prod-item";
             row.innerHTML = `
               <div style="min-width:0; flex:1;">
-                <div style="font-weight:800;">${escHtml(p.name)} • ${p.price.toFixed(2).replace(".", ",")} €</div>
+                <div style="font-weight:800; ${p.soldOut ? "opacity:0.5;" : ""}">${escHtml(p.name)} • ${p.price.toFixed(2).replace(".", ",")} €${p.soldOut ? ' <span style="background:#e5483a; color:#fff; font-size:0.72rem; font-weight:900; padding:2px 8px; border-radius:999px;">ESAURITO</span>' : ""}</div>
                 <div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px; display:flex; align-items:center; gap:6px;">
                   <span>Reparto:</span>
                   <select
@@ -3473,6 +3485,7 @@
               <div class="admin-actions-row">
                 <button type="button" class="btn-move" title="Sposta prodotto su" ${prodIdx === 0 ? "disabled" : ""} onclick="moveProductInCategory('${p.id}', -1)">▲</button>
                 <button type="button" class="btn-move" title="Sposta prodotto giù" ${prodIdx === catProducts.length - 1 ? "disabled" : ""} onclick="moveProductInCategory('${p.id}', 1)">▼</button>
+                <button type="button" onclick="toggleSoldOut('${p.id}')" style="padding:7px 10px; border-radius:8px; border:1px solid ${p.soldOut ? "var(--green)" : "#e5483a"}; background:transparent; color:${p.soldOut ? "var(--green)" : "#e5483a"}; font-weight:800; cursor:pointer;">${p.soldOut ? "✅ Disponibile" : "🚫 Esaurito"}</button>
                 <button type="button" class="btn-del" onclick="deleteProduct('${p.id}')">Elimina</button>
               </div>
             `;
