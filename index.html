@@ -6,8 +6,10 @@
   <meta name="theme-color" content="#0b0e14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ordini Museo" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <title>Ordini Tavoli - Caffè Museo</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -1180,6 +1182,9 @@
       }
     }
   .who-row { margin: 0 0 14px; }
+    .btn-takeaway { width:100%; padding:18px; margin:4px 0 20px; border-radius:16px; border:2px solid var(--orange); background:rgba(251,146,60,0.16); color:var(--orange); font-size:1.25rem; font-weight:900; cursor:pointer; }
+    .ticket-card.is-takeaway { border:2px solid var(--orange); }
+    .takeaway-pill { background:var(--orange); color:#0b0e14; font-weight:900; padding:6px 12px; border-radius:999px; white-space:nowrap; }
     .who-row select { max-width: 380px; }
   </style>
 </head>
@@ -1202,7 +1207,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v16</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v19</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1214,14 +1219,14 @@
       </div>
     </div>
     <div id="waiterOrderBanner" style="display:none; background:var(--accent); color:#111; padding:10px 14px; font-weight:800; align-items:center; justify-content:space-between; gap:10px;">
-      <span>👤 Ordine preso dal cameriere</span>
+      <span id="waiterBannerText">👤 Ordine preso dal cameriere</span>
       <button onclick="cancelWaiterOrder()" style="background:#111; color:#fff; border:none; border-radius:8px; padding:8px 12px; font-weight:800; cursor:pointer;">← Torna ai tavoli</button>
     </div>
     <div class="client-table-hero" onclick="openClientTableSelector()" title="Tocca per cambiare tavolo (se consentito)">
       <img id="clientLogoImg" class="client-logo-img" alt="Logo locale" />
       <div class="client-table-col">
         <div class="client-table-text-wrap">
-          <span class="lbl">Tavolo</span>
+          <span class="lbl" id="clientHeroLabel">Tavolo</span>
           <span class="num" id="clientTableNum">1</span>
         </div>
         <div class="client-venue-name" id="clientVenueName"></div>
@@ -1233,6 +1238,7 @@
         Ordine ricevuto!<br>
         Lo portiamo al tavolo <span id="confirmedTableNum">1</span>.
       </div>
+      <p id="confirmedPendingNote" style="display:none; margin:10px 0 0; font-weight:900; color:#7c2d12;">⏳ Connessione assente: ordine salvato sul telefono, partirà da solo appena torna la rete. Non chiudere la pagina.</p>
       <p style="margin:10px 0 0; font-size:0.95rem; opacity:0.85;">Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.</p>
       <button class="btn-order-again" onclick="startAnotherOrder()">
         Invia un altro ordine
@@ -1261,7 +1267,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v16)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v19)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1379,7 +1385,8 @@
     <div class="section-heading">Stato Tavoli (Tocca per conto / libera)</div>
     <div class="waiter-tables-grid" id="waiterTablesGrid"></div>
 
-    <div class="section-heading">Ordini da consegnare al tavolo</div>
+    <button class="btn-takeaway" onclick="openTakeawayModal()">🛍️ Nuovo ASPORTO</button>
+    <div class="section-heading">Ordini da consegnare (tavoli e asporto)</div>
     <div class="orders-feed" id="cameriereOrdersList"></div>
   </section>
 
@@ -1447,6 +1454,23 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="takeawayModal">
+    <div class="modal-box">
+      <h2 style="margin-bottom:6px;">🛍️ Nuovo asporto</h2>
+      <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:14px;">Nome e orario di ritiro: si vedranno in cucina e al bar.</p>
+      <label style="font-weight:800; display:block; margin-bottom:6px;">Nome cliente *</label>
+      <input type="text" id="takeawayNameInput" class="input-dark" maxlength="30" placeholder="Es. Marco" autocomplete="off" autocapitalize="words" style="margin-bottom:14px;" />
+      <label style="font-weight:800; display:block; margin-bottom:6px;">Orario di ritiro *</label>
+      <input type="time" id="takeawayTimeInput" class="input-dark" style="margin-bottom:14px; font-size:1.3rem; font-weight:900; text-align:center;" />
+      <label style="font-weight:800; display:block; margin-bottom:6px;">Telefono (facoltativo)</label>
+      <input type="tel" id="takeawayPhoneInput" class="input-dark" maxlength="20" placeholder="Es. 333 1234567" autocomplete="off" style="margin-bottom:16px;" />
+      <div style="display:flex; gap:10px;">
+        <button class="btn-step-minus" style="flex:1; width:auto;" onclick="closeTakeawayModal()">Annulla</button>
+        <button class="btn-primary-full" style="flex:1; background:var(--orange);" onclick="startTakeawayOrder()">Scegli prodotti →</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SCHERMATA PIN ACCESSO STAFF -->
   <div class="staff-pin-overlay" id="staffPinOverlay">
     <div class="pin-card">
@@ -1505,12 +1529,12 @@
     // =========================================================================
     // STATO APPLICAZIONE (INIZIALIZZATO PER PRIMO)
     // =========================================================================
-    // ---- VERSIONE DEMO MULTI-LOCALE (PULIZIA PAGATI OGNI 2 GIORNI) ----
+    // ---- VERSIONE DEMO (progetto Firebase caffemuseo-demo) ----
     const DEMO_ENABLED = true;
-    const DEMO_CONTACT = "Contattaci per attivare la versione completa.";
-    const demoCode = new URLSearchParams(window.location.search).get("demo") || "demo1";
+    const DEMO_CONTACT = "Contatta Caffe Museo per attivare la demo.";
+    const demoCode = (new URLSearchParams(location.search).get("demo") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
     const ROOT = "demos/" + demoCode;
-    const LOCAL_KEY = "caffe_museo_qr_v7";
+    const LOCAL_KEY = "caffe_museo_demo_" + demoCode;
 
     const DEFAULT_STATE = {
       password: "1234",
@@ -1548,6 +1572,8 @@
     let clientCart = {};
     let clientOrderingAgain = false;
     let waiterOrderMode = false;
+    let takeawayMode = false;
+    let takeawayDraft = { name: "", pickupTime: "", phone: "" };
     let isSendingOrder = false;
     let lastOrderSig = null;
     let gestoreUnlocked = false;
@@ -1598,6 +1624,50 @@
       } catch (e) {}
       return `${firebaseConfig.databaseURL}/${path}.json?t=${Date.now()}${tok}`;
     }
+
+    const PENDING_KEY = LOCAL_KEY + "_pending_" + ROOT;
+    let pendingQueue = [];
+    try { pendingQueue = JSON.parse(localStorage.getItem(PENDING_KEY) || "[]"); if (!Array.isArray(pendingQueue)) pendingQueue = []; } catch (e) { pendingQueue = []; }
+    let flushingPending = false;
+    function savePendingQueue() { try { localStorage.setItem(PENDING_KEY, JSON.stringify(pendingQueue)); } catch (e) {} }
+    function queuePendingOrder(order, tableNum) {
+      if (!pendingQueue.some((q) => q.order && q.order.id === order.id)) {
+        pendingQueue.push({ order: order, table: tableNum || null, queuedAt: Date.now() });
+        savePendingQueue();
+      }
+    }
+    function withTimeout(promise, ms) {
+      return Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+    }
+    async function flushPendingOrders() {
+      if (flushingPending || !useFirebase || !db || pendingQueue.length === 0) return;
+      flushingPending = true;
+      try {
+        for (const entry of pendingQueue.slice()) {
+          const clean = { ...entry.order }; delete clean.pendingSync;
+          try {
+            try {
+              await withTimeout(db.ref(`${ROOT}/orders/${clean.id}`).transaction((cur) => (cur === null ? clean : undefined)), 6000);
+            } catch (txErr) {
+              if (!String(txErr.code || txErr.message).toUpperCase().includes("PERMISSION")) throw txErr;
+              await withTimeout(db.ref(`${ROOT}/orders/${clean.id}`).set(clean), 6000);
+            }
+            if (entry.table) await withTimeout(db.ref(`${ROOT}/occupiedTables/${entry.table}`).set(true), 6000);
+          } catch (e) { break; }
+          pendingQueue = pendingQueue.filter((q) => q.order.id !== clean.id);
+          savePendingQueue();
+          const local = appState.orders.find((o) => o.id === clean.id);
+          if (local) delete local.pendingSync;
+          showToast("✅ Ordine in coda inviato!");
+        }
+      } finally {
+        flushingPending = false;
+        updateDbConnectionLed(sdkConnected);
+        renderAllViews();
+      }
+    }
+    window.addEventListener("online", () => flushPendingOrders());
+    setInterval(() => flushPendingOrders(), 15000);
 
     let licenseState = { loaded: false, exists: false, expiresAt: 0, maxTables: 6, name: "" };
     let serverOffset = 0;
@@ -1693,16 +1763,16 @@
 
           if (relevant && beep !== "pronto") {
             beep = "nuovo";
-            msg = `🔔 Nuovo ordine al Tavolo ${o.table}!`;
+            msg = isTakeaway(o) ? `🔔 Nuovo ASPORTO ${o.customerName || ""} ritiro ${o.pickupTime || ""}!` : `🔔 Nuovo ordine al Tavolo ${o.table}!`;
           }
         } else {
           if (curC === "pronto" && prev.statusCucina !== "pronto") {
             beep = "pronto";
-            msg = `🔔 Tavolo ${o.table}: CUCINA PRONTA!`;
+            msg = `🔔 ${orderPlaceLabel(o).replace(/<[^>]*>/g, "")}: CUCINA PRONTA!`;
           }
           if (curB === "pronto" && prev.statusBar !== "pronto") {
             beep = "pronto";
-            msg = `🔔 Tavolo ${o.table}: BAR PRONTO!`;
+            msg = `🔔 ${orderPlaceLabel(o).replace(/<[^>]*>/g, "")}: BAR PRONTO!`;
           }
         }
       });
@@ -1779,6 +1849,11 @@
         }
       }
 
+      pendingQueue.forEach((q) => {
+        if (q.order && !incomingOrders.some((o) => o.id === q.order.id)) incomingOrders.push({ ...q.order, pendingSync: true });
+        if (q.table) incomingOcc[String(q.table)] = true;
+      });
+      incomingOrders.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
       appState.orders = incomingOrders;
       appState.occupiedTables = incomingOcc;
       hasReceivedInitialCloudSync = true;
@@ -1829,6 +1904,7 @@
     }
 
     function forceCloudRefresh() {
+      flushPendingOrders();
       syncFromCloudRest(true);
     }
 
@@ -1840,7 +1916,7 @@
       const clientTxt = document.getElementById("clientDbLedText");
 
       const activeCount = Array.isArray(appState.orders) ? appState.orders.length : 0;
-      const label = customLabel || (dbPermissionError ? "Bloccato (Regole DB)" : (isDbOnline ? `Online (${activeCount})` : "Offline"));
+      const label = customLabel || ((dbPermissionError ? "Bloccato (Regole DB)" : (isDbOnline ? `Online (${activeCount})` : "Offline")) + (pendingQueue.length ? ` ⏳${pendingQueue.length} in coda` : ""));
 
       if (staffLed && staffTxt) {
         staffLed.classList.toggle("online", isDbOnline);
@@ -1874,6 +1950,7 @@
       db.ref(".info/connected").on("value", (snap) => {
         sdkConnected = snap.val() === true;
         updateDbConnectionLed(sdkConnected);
+        if (sdkConnected) flushPendingOrders();
       });
 
       // Ascolti separati: tutti leggono impostazioni e tavoli; gli ordini solo lo staff dopo il login
@@ -2403,30 +2480,22 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    // Pulizia automatica vecchi Service Worker e Cache del browser per aggiornamento immediato a v14
-    (async function purgeOldCachesAndSW() {
-      const APP_VER = "v16";
-      try {
-        let hadSW = false;
-        if ("serviceWorker" in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          if (regs && regs.length > 0) {
-            hadSW = true;
-            await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
-          }
-        }
-        if ("caches" in window) {
-          const keys = await caches.keys();
-          if (keys && keys.length > 0) {
-            await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
-          }
-        }
-        if (hadSW && sessionStorage.getItem("sw_purged_" + APP_VER) !== "1") {
-          sessionStorage.setItem("sw_purged_" + APP_VER, "1");
-          window.location.reload();
-        }
-      } catch (e) {}
-    })();
+    const APP_VER = "v19";
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      window.addEventListener("load", async () => {
+        try {
+          const reg = await navigator.serviceWorker.register("sw.js");
+          reg.update().catch(() => {});
+          let reloading = false;
+          navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (reloading || sessionStorage.getItem("sw_reloaded_" + APP_VER) === "1") return;
+            reloading = true;
+            sessionStorage.setItem("sw_reloaded_" + APP_VER, "1");
+            window.location.reload();
+          });
+        } catch (e) {}
+      });
+    }
 
     // =========================================================================
     // INIZIALIZZAZIONE
@@ -2460,6 +2529,7 @@
         }
       }
       renderAllViews();
+      flushPendingOrders();
     }
 
     function switchTab(tabName) {
@@ -2606,7 +2676,11 @@
     function renderClientView() {
       ensureValidClientTable();
       document.getElementById("waiterOrderBanner").style.display = waiterOrderMode ? "flex" : "none";
-      document.getElementById("clientTableNum").textContent = clientTable;
+      document.getElementById("waiterBannerText").textContent = takeawayMode
+        ? `🛍️ ASPORTO ${takeawayDraft.name} • ritiro ${takeawayDraft.pickupTime}`
+        : "👤 Ordine preso dal cameriere";
+      document.getElementById("clientHeroLabel").textContent = takeawayMode ? "Asporto" : "Tavolo";
+      document.getElementById("clientTableNum").textContent = takeawayMode ? takeawayDraft.pickupTime : clientTable;
       document.getElementById("confirmedTableNum").textContent = clientTable;
 
       const logoImg = document.getElementById("clientLogoImg");
@@ -2628,7 +2702,7 @@
         venueEl.classList.remove("has-name");
       }
 
-      const isTableOccupied = Boolean(appState.occupiedTables[String(clientTable)]);
+      const isTableOccupied = !takeawayMode && Boolean(appState.occupiedTables[String(clientTable)]);
       const confirmedBox = document.getElementById("clientConfirmedBox");
       const catalogContainer = document.getElementById("clientCatalogContainer");
       const bottomBar = document.getElementById("clientBottomBar");
@@ -2636,6 +2710,8 @@
 
       if (isTableOccupied && !clientOrderingAgain) {
         confirmedBox.classList.add("visible");
+        document.getElementById("confirmedPendingNote").style.display =
+          pendingQueue.some((q) => q.table === clientTable) ? "block" : "none";
         catalogContainer.style.display = "none";
         nameRow.style.display = "none";
         bottomBar.classList.remove("visible");
@@ -2645,7 +2721,7 @@
       confirmedBox.classList.remove("visible");
       catalogContainer.style.display = "block";
       nameRow.style.display = "block";
-      document.getElementById("clientNameInput").placeholder = waiterOrderMode ? "Nome del cliente (facoltativo)" : "Il tuo nome (obbligatorio)";
+      document.getElementById("clientNameInput").placeholder = takeawayMode ? "Nome cliente asporto (obbligatorio)" : (waiterOrderMode ? "Nome del cliente (facoltativo)" : "Il tuo nome (obbligatorio)");
       if (currentActiveTab === "cliente") {
         bottomBar.classList.add("visible");
       } else {
@@ -2742,7 +2818,7 @@
 
       if (items.length === 0 || isSendingOrder) return;
       const maxT = Math.max(1, parseInt(appState.maxTables, 10) || 1);
-      if (clientTable < 1 || clientTable > maxT) {
+      if (!takeawayMode && (clientTable < 1 || clientTable > maxT)) {
         alert(`Il tavolo ${clientTable} non esiste (tavoli attivi: da 1 a ${maxT}). Seleziona un tavolo valido.`);
         clientTable = 1;
         renderClientView();
@@ -2750,15 +2826,15 @@
       }
 
       const nameInput = document.getElementById("clientNameInput");
-      const customerName = nameInput.value.trim().slice(0, 20);
-      if (!waiterOrderMode && !customerName) {
+      const customerName = nameInput.value.trim().slice(0, 30);
+      if ((!waiterOrderMode || takeawayMode) && !customerName) {
         showToast("Scrivi il tuo nome per inviare l'ordine");
         nameInput.scrollIntoView({ behavior: "smooth", block: "center" });
         nameInput.focus();
         return;
       }
 
-      const sig = items.map((i) => i.name + "x" + i.qty).sort().join("|") + "@" + clientTable;
+      const sig = items.map((i) => i.name + "x" + i.qty).sort().join("|") + "@" + (takeawayMode ? "asporto-" + customerName + "-" + takeawayDraft.pickupTime : clientTable);
       if (lastOrderSig && lastOrderSig.sig === sig && Date.now() - lastOrderSig.ts < 90000) {
         if (!confirm("Hai appena inviato lo stesso ordine. Vuoi inviarlo di nuovo?")) return;
       }
@@ -2772,31 +2848,41 @@
       const newOrder = {
         id: "ord_" + nowTs + "_" + Math.random().toString(36).slice(2, 6),
         createdAt: nowTs,
-        table: clientTable,
+        type: takeawayMode ? "asporto" : "tavolo",
+        table: takeawayMode ? 0 : clientTable,
+        pickupTime: takeawayMode ? takeawayDraft.pickupTime : null,
+        phone: takeawayMode ? takeawayDraft.phone : "",
         time: new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }),
         statusBar: hasBar ? "attesa" : "none",
         statusCucina: hasCucina ? "attesa" : "none",
         deliveredByWaiter: false,
         paid: false,
         paidTime: null,
-        source: waiterOrderMode ? "cameriere" : "cliente",
+        source: takeawayMode ? "asporto" : (waiterOrderMode ? "cameriere" : "cliente"),
         customerName: customerName,
         takenBy: waiterOrderMode ? getWho("cameriere") : "",
         items: items
       };
 
+      const wasTakeaway = takeawayMode;
+      newOrder.pendingSync = true;
       appState.orders.push(newOrder);
+      queuePendingOrder(newOrder, wasTakeaway ? null : newOrder.table);
+      if (!wasTakeaway) appState.occupiedTables[String(newOrder.table)] = true;
+      saveLocalCache();
       clientCart = {};
       clientOrderingAgain = false;
       if (waiterOrderMode) {
         waiterOrderMode = false;
+        takeawayMode = false;
         nameInput.value = "";
         switchTab("cameriere");
-        showToast(`Ordine inviato al Tavolo ${newOrder.table}!`);
+        showToast(wasTakeaway ? `🛍️ Asporto ${newOrder.customerName} ritiro ${newOrder.pickupTime} inviato!` : `Ordine inviato al Tavolo ${newOrder.table}!`);
       }
-      await syncSingleOrderToCloud(newOrder);
-      await syncTableOccupancyToCloud(newOrder.table, true);
       isSendingOrder = false;
+      renderAllViews();
+      flushPendingOrders();
+      if (!navigator.onLine) showToast("⏳ Offline: ordine salvato, partirà appena torna la rete");
     }
 
     function openClientTableSelector() {
@@ -3021,8 +3107,13 @@
     }
 
     function orderTag(ord) {
+      if (isTakeaway(ord)) {
+        let t = ord.phone ? ` • 📞 ${escHtml(ord.phone)}` : "";
+        if (ord.takenBy) t += ` • 👤 ${escHtml(ord.takenBy)}`;
+        return t;
+      }
       const same = appState.orders
-        .filter((o) => o.table === ord.table && !o.paid)
+        .filter((o) => !isTakeaway(o) && o.table === ord.table && !o.paid)
         .sort((a, b) => a.createdAt - b.createdAt);
       let out = "";
       if (same.length > 1) {
@@ -3038,8 +3129,40 @@
       return out;
     }
 
+    function isTakeaway(ord) { return ord && ord.type === "asporto"; }
+    function orderPlaceLabel(ord) {
+      return isTakeaway(ord)
+        ? `🛍️ ASPORTO ${escHtml(ord.customerName || "")} • ritiro ${escHtml(ord.pickupTime || "--:--")}`
+        : `Tavolo ${ord.table}`;
+    }
+    function openTakeawayModal() {
+      const d = new Date(Date.now() + 20 * 60000);
+      document.getElementById("takeawayTimeInput").value =
+        String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      document.getElementById("takeawayModal").classList.add("open");
+      setTimeout(() => document.getElementById("takeawayNameInput").focus(), 50);
+    }
+    function closeTakeawayModal() { document.getElementById("takeawayModal").classList.remove("open"); }
+    function startTakeawayOrder() {
+      const name = document.getElementById("takeawayNameInput").value.trim().slice(0, 30);
+      const pickupTime = document.getElementById("takeawayTimeInput").value;
+      const phone = document.getElementById("takeawayPhoneInput").value.trim().slice(0, 20);
+      if (!name) { showToast("Scrivi il nome del cliente asporto"); return; }
+      if (!pickupTime) { showToast("Imposta l'orario di ritiro"); return; }
+      takeawayDraft = { name, pickupTime, phone };
+      takeawayMode = true;
+      waiterOrderMode = true;
+      clientCart = {};
+      clientOrderingAgain = true;
+      document.getElementById("clientNameInput").value = name;
+      closeTakeawayModal();
+      switchTab("cliente");
+      window.scrollTo(0, 0);
+    }
+
     function startWaiterOrder() {
       if (!selectedDetailTable) return;
+      takeawayMode = false;
       clientTable = selectedDetailTable;
       clientCart = {};
       clientOrderingAgain = true;
@@ -3052,6 +3175,7 @@
 
     function cancelWaiterOrder() {
       waiterOrderMode = false;
+      takeawayMode = false;
       document.getElementById("clientNameInput").value = "";
       clientCart = {};
       clientOrderingAgain = false;
@@ -3374,7 +3498,7 @@
       } else if (currentStatus === "pronto") {
         if (dept === "cucina") ord.statusCucina = "consegnato";
         if (dept === "bar") ord.statusBar = "consegnato";
-        showToast(`Tavolo ${ord.table} (${dept}) ritirato!`);
+        showToast(`${orderPlaceLabel(ord).replace(/<[^>]*>/g, "")} (${dept}) ritirato!`);
       }
 
       syncSingleOrderToCloud(ord);
@@ -3384,7 +3508,11 @@
       const statusKey = dept === "cucina" ? "statusCucina" : "statusBar";
       const relevant = appState.orders.filter(
         (o) => o[statusKey] === "attesa" || o[statusKey] === "pronto"
-      );
+      ).sort((a, b) => {
+        const ka = isTakeaway(a) ? (a.pickupTime || "99:99") : "99:99";
+        const kb = isTakeaway(b) ? (b.pickupTime || "99:99") : "99:99";
+        return ka !== kb ? ka.localeCompare(kb) : (a.createdAt || 0) - (b.createdAt || 0);
+      });
 
       if (relevant.length === 0) {
         return `<p style="color:var(--text-muted);">Nessun ordine ${dept} in corso.</p>`;
@@ -3406,18 +3534,18 @@
 
             productsHTML += `
               <div class="ticket-prod-block">
-                <div class="ticket-prod-title">${item.qty}× ${item.name}</div>
+                <div class="ticket-prod-title">${item.qty}× ${escHtml(item.name)}</div>
                 <div class="progress-squares-row">${squaresHTML}</div>
               </div>
             `;
           });
 
           return `
-            <div class="ticket-card ${isReady ? "is-ready" : ""}">
+            <div class="ticket-card ${isReady ? "is-ready" : ""} ${isTakeaway(ord) ? "is-takeaway" : ""}">
               <div class="ticket-top-row">
                 <div class="ticket-table-line">
-                  <span class="ticket-big-num">${ord.table}</span>
-                  <span class="ticket-meta">tavolo • ${ord.time}${orderTag(ord)}</span>
+                  <span class="ticket-big-num">${isTakeaway(ord) ? "🛍️" : ord.table}</span>
+                  <span class="ticket-meta">${isTakeaway(ord) ? `<strong style="color:var(--orange);">ASPORTO ${escHtml(ord.customerName || "")} • RITIRO ${escHtml(ord.pickupTime || "")}</strong> • ordinato ${ord.time}` : `tavolo • ${ord.time}`}${orderTag(ord)}</span>
                 </div>
                 ${isReady ? `<span class="ready-pill-alert">🔔 PRONTO!</span>` : ""}
               </div>
@@ -3450,7 +3578,7 @@
       if (ord.statusBar !== "none") ord.statusBar = "consegnato";
       if (ord.statusCucina !== "none") ord.statusCucina = "consegnato";
       syncSingleOrderToCloud(ord);
-      showToast(`Ordine Tavolo ${ord.table} consegnato!`);
+      showToast(isTakeaway(ord) ? `🛍️ Asporto ${ord.customerName || ""} consegnato!` : `Ordine Tavolo ${ord.table} consegnato!`);
     }
 
     function renderCameriereView() {
@@ -3502,11 +3630,11 @@
           }
 
           return `
-            <div class="ticket-card ${cardStateClass}">
+            <div class="ticket-card ${cardStateClass} ${isTakeaway(ord) ? "is-takeaway" : ""}">
               <div class="ticket-top-row" style="flex-wrap:wrap; gap:8px;">
                 <div class="ticket-table-line">
-                  <span class="ticket-big-num">${ord.table}</span>
-                  <span class="ticket-meta">tavolo • ${ord.time}${orderTag(ord)}</span>
+                  <span class="ticket-big-num">${isTakeaway(ord) ? "🛍️" : ord.table}</span>
+                  <span class="ticket-meta">${isTakeaway(ord) ? `<strong style="color:var(--orange);">ASPORTO ${escHtml(ord.customerName || "")} • RITIRO ${escHtml(ord.pickupTime || "")}</strong> • ordinato ${ord.time}` : `tavolo • ${ord.time}`}${orderTag(ord)}</span>
                 </div>
                 <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
                   ${statusBadgeHtml}
@@ -3519,7 +3647,7 @@
                   const deptStatus = i.dept === "cucina" ? ord.statusCucina : ord.statusBar;
                   return `
                     <div class="ticket-prod-title" style="font-size:1.1rem; margin-bottom:6px;">
-                      <span><strong>${i.qty}×</strong> ${i.name} (${doneCount}/${i.qty})</span>
+                      <span><strong>${i.qty}×</strong> ${escHtml(i.name)} (${doneCount}/${i.qty})</span>
                       <span class="badge-dept ${i.dept === "cucina" ? "badge-cucina" : "badge-bar"}">
                         ${i.dept} • ${deptStatus}
                       </span>
@@ -3528,8 +3656,9 @@
                 })
                 .join("")}
               <button class="${bottomBtnClass}" onclick="markOrderDeliveredByWaiter('${ord.id}')">
-                ${bottomBtnText}
+                ${isTakeaway(ord) ? bottomBtnText.replace("consegnare", "consegnare al cliente").replace("consegnato", "consegnato al cliente") : bottomBtnText}
               </button>
+              ${isTakeaway(ord) ? `<button class="btn-ticket-action" style="background:${ord.paid ? "rgba(255,255,255,0.2)" : "var(--green)"}; color:${ord.paid ? "#fff" : "#0b0e14"};" onclick="toggleOrderPaidStatus('${ord.id}')">${ord.paid ? "✓ Pagato — tocca per annullare" : "💶 Incassa asporto"}</button>` : ""}
             </div>
           `;
         })
@@ -3541,7 +3670,7 @@
       const isOcc = Boolean(appState.occupiedTables[String(tableNum)]);
       document.getElementById("detailModalTitle").textContent = `Tavolo ${tableNum} (${isOcc ? "Occupato" : "Libero"})`;
 
-      const unpaidTableOrders = appState.orders.filter((o) => o.table === tableNum && !o.paid);
+      const unpaidTableOrders = appState.orders.filter((o) => !isTakeaway(o) && o.table === tableNum && !o.paid);
       const body = document.getElementById("detailModalBody");
       const btnFree = document.getElementById("btnFreeTable");
 
@@ -3559,7 +3688,7 @@
             const sub = i.qty * i.price;
             ordTotal += sub;
             rows += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:1.05rem;">
-              <span>${i.qty}× ${i.name} (${i.dept})</span>
+              <span>${i.qty}× ${escHtml(i.name)} (${i.dept})</span>
               <span>${sub.toFixed(2).replace(".", ",")} €</span>
             </div>`;
           });
@@ -3626,9 +3755,11 @@
         : null;
 
       syncSingleOrderToCloud(ord);
-      const stillUnpaidOnTable = appState.orders.some((o) => o.table === ord.table && !o.paid);
-      syncTableOccupancyToCloud(ord.table, stillUnpaidOnTable);
-      showToast(ord.paid ? `Tavolo ${ord.table} segnato PAGATO!` : `Tavolo ${ord.table} rimesso DA PAGARE`);
+      if (!isTakeaway(ord)) {
+        const stillUnpaidOnTable = appState.orders.some((o) => !isTakeaway(o) && o.table === ord.table && !o.paid);
+        syncTableOccupancyToCloud(ord.table, stillUnpaidOnTable);
+      }
+      showToast(ord.paid ? `${orderPlaceLabel(ord).replace(/<[^>]*>/g, "")} segnato PAGATO!` : `${orderPlaceLabel(ord).replace(/<[^>]*>/g, "")} rimesso DA PAGARE`);
     }
 
     let autoPurgeDoneInSession = false;
@@ -3715,8 +3846,8 @@
             <div class="ticket-card ${isPaid ? "is-paid" : "is-unpaid"}">
               <div class="ticket-top-row">
                 <div class="ticket-table-line">
-                  <span class="ticket-big-num">${ord.table}</span>
-                  <span class="ticket-meta">tavolo • ore ${ord.time}</span>
+                  <span class="ticket-big-num">${isTakeaway(ord) ? "🛍️" : ord.table}</span>
+                  <span class="ticket-meta">${isTakeaway(ord) ? `<strong style="color:var(--orange);">ASPORTO ${escHtml(ord.customerName || "")} • ritiro ${escHtml(ord.pickupTime || "")}</strong> • ore ${ord.time}` : `tavolo • ore ${ord.time}`}</span>
                 </div>
                 ${
                   isPaid
@@ -3729,7 +3860,7 @@
                 .map(
                   (i) => `
                   <div style="display:flex; justify-content:space-between; font-size:1.05rem; padding:4px 0;">
-                    <span><strong>${i.qty}×</strong> ${i.name}</span>
+                    <span><strong>${i.qty}×</strong> ${escHtml(i.name)}</span>
                     <span>${(i.qty * i.price).toFixed(2).replace(".", ",")} €</span>
                   </div>
                 `
