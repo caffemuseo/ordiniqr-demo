@@ -990,6 +990,11 @@
       border-color: rgba(16, 185, 129, 0.35);
       color: var(--green);
     }
+    .w-table-box.prenotato {
+      background: rgba(250, 204, 21, 0.28);
+      border-color: #facc15;
+      color: #fde047;
+    }
     .w-table-box.occupato {
       background: rgba(239, 68, 68, 0.22);
       border-color: var(--red);
@@ -1207,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v22</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v23</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1275,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v22)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v23)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2518,7 +2523,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v22";
+    const APP_VER = "v23";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3748,8 +3753,8 @@
       for (let i = 1; i <= appState.maxTables; i++) {
         const isOcc = Boolean(appState.occupiedTables[String(i)]);
         const box = document.createElement("div");
-        box.className = `w-table-box ${isOcc ? "occupato" : "libero"}`;
         const resToday = (appState.reservations||[]).find((r)=>r.table===i && r.date===todayStr() && r.status==="attesa");
+        box.className = `w-table-box ${isOcc ? "occupato" : (resToday ? "prenotato" : "libero")}`;
         box.innerHTML = `${i}<span class="w-table-sub">${isOcc ? "Occupato" : (resToday ? "📅 " + resToday.time + " " + escHtml(resToday.name) : "Libero")}</span>`;
         box.onclick = () => openTableDetail(i);
         grid.appendChild(box);
