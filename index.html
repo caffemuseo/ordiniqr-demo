@@ -1207,7 +1207,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v21</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v22</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1275,7 +1275,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v21)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v22)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1394,6 +1394,24 @@
     <div class="waiter-tables-grid" id="waiterTablesGrid"></div>
 
     <button class="btn-takeaway" onclick="openTakeawayModal()">🛍️ Nuovo ASPORTO</button>
+
+    <div class="section-heading">📅 Prenotazioni tavoli</div>
+    <button class="btn-takeaway" style="background:var(--card-bg,#1c2333); color:inherit; border:2px dashed var(--accent);" onclick="toggleReservationForm()">➕ Nuova prenotazione</button>
+    <div id="reservationForm" style="display:none; padding:14px; border:1px solid var(--card-border); border-radius:14px; margin:10px 0;">
+      <input type="text" id="resName" class="input-dark" maxlength="30" placeholder="Nome cliente (obbligatorio)" autocomplete="off" style="margin-bottom:10px;" />
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <label style="flex:1; min-width:110px;">Tavolo<select id="resTable" class="input-dark" style="width:100%;"></select></label>
+        <label style="flex:1; min-width:110px;">Persone<input type="number" id="resPeople" class="input-dark" min="1" max="50" value="2" style="width:100%;" /></label>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+        <label style="flex:1; min-width:140px;">Data<input type="date" id="resDate" class="input-dark" style="width:100%;" /></label>
+        <label style="flex:1; min-width:110px;">Ora<input type="time" id="resTime" class="input-dark" style="width:100%;" /></label>
+      </div>
+      <input type="tel" id="resPhone" class="input-dark" maxlength="20" placeholder="Telefono (facoltativo)" autocomplete="off" style="margin-top:10px;" />
+      <input type="text" id="resNote" class="input-dark" maxlength="120" placeholder="Note: seggiolone, vicino finestra..." autocomplete="off" style="margin-top:10px;" />
+      <button class="btn-takeaway" style="margin-top:12px;" onclick="saveReservation()">💾 Salva prenotazione</button>
+    </div>
+    <div class="orders-feed" id="reservationsList"></div>
     <div class="section-heading">Ordini da consegnare (tavoli e asporto)</div>
     <div class="orders-feed" id="cameriereOrdersList"></div>
   </section>
@@ -1564,7 +1582,8 @@
       ],
       staffNames: { camerieri: [], cucina: [], bar: [] },
       occupiedTables: {},
-      orders: []
+      orders: [],
+      reservations: []
     };
 
     function loadLocalState() {
@@ -1857,6 +1876,11 @@
         }
       }
 
+      if (rootData.reservations !== undefined) {
+        appState.reservations = Object.values(rootData.reservations || {})
+          .filter((r) => r && r.id)
+          .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      }
       pendingQueue.forEach((q) => {
         if (q.order && !incomingOrders.some((o) => o.id === q.order.id)) incomingOrders.push({ ...q.order, pendingSync: true });
         if (q.table) incomingOcc[String(q.table)] = true;
@@ -1984,6 +2008,7 @@
 
       const cloudRoot = {};
       let ordersUnsub = null;
+      let reservationsUnsub = null;
       db.ref(ROOT + "/settings").on("value", (snap) => {
         cloudRoot.settings = snap.val();
         if (!snap.exists() && gestoreUnlocked) saveSettingsToCloud();
@@ -2006,6 +2031,7 @@
           gestoreUnlocked = true;
         }
         if (ordersUnsub) { ordersUnsub(); ordersUnsub = null; }
+        if (reservationsUnsub) { reservationsUnsub(); reservationsUnsub = null; }
         cloudRoot.__staff = Boolean(validUser);
         cloudRoot.__ordersLoaded = false;
         ordersSyncReady = false;
@@ -2022,6 +2048,10 @@
           };
           ordersRef.on("value", cb, handleFirebaseError);
           ordersUnsub = () => ordersRef.off("value", cb);
+          const resRef = db.ref(ROOT + "/reservations");
+          const resCb = (snap) => { cloudRoot.reservations = snap.val() || {}; applyCloudRootSnapshot(cloudRoot); };
+          resRef.on("value", resCb, handleFirebaseError);
+          reservationsUnsub = () => resRef.off("value", resCb);
           if (gestoreUnlocked && cloudRoot.settings === null) saveSettingsToCloud();
         }
         checkStaffPinGate();
@@ -2488,7 +2518,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v21";
+    const APP_VER = "v22";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3634,6 +3664,84 @@
       showToast(isTakeaway(ord) ? `🛍️ Asporto ${ord.customerName || ""} consegnato!` : `Ordine Tavolo ${ord.table} consegnato!`);
     }
 
+    function todayStr() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+    function toggleReservationForm() {
+      const f = document.getElementById("reservationForm");
+      const open = f.style.display === "none";
+      f.style.display = open ? "block" : "none";
+      if (open) {
+        if (!document.getElementById("resDate").value) document.getElementById("resDate").value = todayStr();
+        document.getElementById("resName").focus();
+      }
+    }
+    async function saveReservation() {
+      const name = document.getElementById("resName").value.trim().slice(0,30);
+      const date = document.getElementById("resDate").value;
+      const time = document.getElementById("resTime").value;
+      if (!name) { showToast("Scrivi il nome del cliente"); return; }
+      if (!date || !time) { showToast("Imposta data e ora"); return; }
+      const res = {
+        id: "res_" + Date.now() + "_" + Math.random().toString(36).slice(2,6),
+        name: name,
+        table: parseInt(document.getElementById("resTable").value,10) || 1,
+        people: Math.min(50, Math.max(1, parseInt(document.getElementById("resPeople").value,10) || 2)),
+        date: date, time: time,
+        phone: document.getElementById("resPhone").value.trim().slice(0,20),
+        note: document.getElementById("resNote").value.trim().slice(0,120),
+        status: "attesa",
+        takenBy: getWho("cameriere"),
+        createdAt: Date.now()
+      };
+      const clash = (appState.reservations||[]).find((r) => r.date===date && r.table===res.table && r.status==="attesa" && Math.abs((parseInt(r.time.slice(0,2))*60+parseInt(r.time.slice(3))) - (parseInt(time.slice(0,2))*60+parseInt(time.slice(3)))) < 90);
+      if (clash && !confirm(`Attenzione: Tavolo ${res.table} già prenotato da ${clash.name} alle ${clash.time}. Salvare lo stesso?`)) return;
+      appState.reservations = [...(appState.reservations||[]), res];
+      saveLocalCache(); renderAllViews();
+      if (useFirebase && db) { try { await db.ref(`${ROOT}/reservations/${res.id}`).set(res); } catch(e){ handleFirebaseError(e); } }
+      ["resName","resPhone","resNote"].forEach((id)=>document.getElementById(id).value="");
+      document.getElementById("reservationForm").style.display = "none";
+      showToast(`📅 Prenotazione ${name}, Tavolo ${res.table} alle ${time}`);
+    }
+    async function reservationArrived(id) {
+      const r = (appState.reservations||[]).find((x)=>x.id===id); if (!r) return;
+      r.status = "arrivata"; saveLocalCache(); renderAllViews();
+      if (useFirebase && db) { try { await db.ref(`${ROOT}/reservations/${id}`).set(r); } catch(e){ handleFirebaseError(e); } }
+      syncTableOccupancyToCloud(r.table, true);
+      showToast(`✅ ${r.name} arrivati, Tavolo ${r.table} occupato`);
+    }
+    async function deleteReservation(id) {
+      const r = (appState.reservations||[]).find((x)=>x.id===id); if (!r) return;
+      if (!confirm(`Eliminare la prenotazione di ${r.name} (Tavolo ${r.table}, ${r.date} ${r.time})?`)) return;
+      appState.reservations = appState.reservations.filter((x)=>x.id!==id);
+      saveLocalCache(); renderAllViews();
+      if (useFirebase && db) { try { await db.ref(`${ROOT}/reservations/${id}`).remove(); } catch(e){ handleFirebaseError(e); } }
+    }
+    function renderReservations() {
+      const sel = document.getElementById("resTable");
+      if (sel && sel.options.length !== appState.maxTables) {
+        const cur = sel.value;
+        sel.innerHTML = Array.from({length: appState.maxTables}, (_,i)=>`<option value="${i+1}">Tavolo ${i+1}</option>`).join("");
+        if (cur) sel.value = cur;
+      }
+      const list = document.getElementById("reservationsList"); if (!list) return;
+      const today = todayStr();
+      const upcoming = (appState.reservations||[]).filter((r)=>r.date >= today);
+      if (!upcoming.length) { list.innerHTML = `<p style="color:var(--text-muted);">Nessuna prenotazione.</p>`; return; }
+      list.innerHTML = upcoming.map((r)=>`
+        <div class="ticket-card ${r.status==="arrivata" ? "is-ready" : ""}">
+          <div class="ticket-top-row" style="flex-wrap:wrap; gap:8px;">
+            <div class="ticket-table-line">
+              <span class="ticket-big-num">${r.table}</span>
+              <span class="ticket-meta"><strong>${escHtml(r.name)}</strong> • ${r.people} persone<br>${r.date===today ? "Oggi" : escHtml(r.date)} alle <strong>${escHtml(r.time)}</strong>${r.phone ? ` • <a href="tel:${escHtml(r.phone)}" style="color:inherit;">📞 ${escHtml(r.phone)}</a>` : ""}</span>
+            </div>
+            ${r.status==="arrivata" ? `<span class="ready-pill-alert">✅ ARRIVATI</span>` : ""}
+          </div>
+          ${r.note ? `<div style="margin:8px 0; padding:10px 12px; border-radius:10px; background:#7c2d12; color:#fff7ed; font-weight:900;">📝 ${escHtml(r.note)}</div>` : ""}
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            ${r.status!=="arrivata" ? `<button class="btn-waiter-delivered" style="flex:1;" onclick="reservationArrived('${r.id}')">✅ Arrivati, occupa tavolo</button>` : ""}
+            <button onclick="deleteReservation('${r.id}')" style="padding:10px 14px; border-radius:10px; border:1px solid var(--red,#e5483a); background:transparent; color:var(--red,#e5483a); font-weight:800; cursor:pointer;">🗑️ Elimina</button>
+          </div>
+        </div>`).join("");
+    }
     function renderCameriereView() {
       const grid = document.getElementById("waiterTablesGrid");
       grid.innerHTML = "";
@@ -3641,11 +3749,13 @@
         const isOcc = Boolean(appState.occupiedTables[String(i)]);
         const box = document.createElement("div");
         box.className = `w-table-box ${isOcc ? "occupato" : "libero"}`;
-        box.innerHTML = `${i}<span class="w-table-sub">${isOcc ? "Occupato" : "Libero"}</span>`;
+        const resToday = (appState.reservations||[]).find((r)=>r.table===i && r.date===todayStr() && r.status==="attesa");
+        box.innerHTML = `${i}<span class="w-table-sub">${isOcc ? "Occupato" : (resToday ? "📅 " + resToday.time + " " + escHtml(resToday.name) : "Libero")}</span>`;
         box.onclick = () => openTableDetail(i);
         grid.appendChild(box);
       }
 
+      renderReservations();
       const list = document.getElementById("cameriereOrdersList");
       const toDeliverOrders = appState.orders.filter((o) => !o.deliveredByWaiter);
 
