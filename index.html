@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v25</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v26</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v25)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v26)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1466,6 +1466,28 @@
       <button class="btn-primary-full" style="margin-bottom:10px;" onclick="closeDay(false)">Chiudi e cancella solo i pagati</button>
       <button class="btn-primary-full" style="margin-bottom:10px; background:#e5483a; color:#fff;" onclick="closeDay(true)">Chiudi tutto, anche i da pagare</button>
       <button class="btn-step-minus" style="width:100%;" onclick="document.getElementById('closeDayModal').classList.remove('open')">Annulla</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="editProductModal">
+    <div class="modal-box">
+      <h2 style="margin-bottom:8px;">✏️ Modifica prodotto</h2>
+      <label style="font-size:0.85rem; font-weight:800;">Nome</label>
+      <input id="editProdName" class="input-dark" style="margin:6px 0 12px;" />
+      <label style="font-size:0.85rem; font-weight:800;">Prezzo (€)</label>
+      <input id="editProdPrice" class="input-dark" inputmode="decimal" style="margin:6px 0 12px;" />
+      <label style="font-size:0.85rem; font-weight:800;">Categoria</label>
+      <select id="editProdCatSel" class="input-dark" style="margin:6px 0 8px;" onchange="document.getElementById('editProdCatNew').style.display=this.value==='__new__'?'block':'none'"></select>
+      <input id="editProdCatNew" class="input-dark" placeholder="Nome nuova categoria" style="display:none; margin-bottom:12px;" />
+      <label style="font-size:0.85rem; font-weight:800;">Reparto</label>
+      <select id="editProdDept" class="input-dark" style="margin:6px 0 16px;">
+        <option value="bar">BAR</option>
+        <option value="cucina">CUCINA</option>
+      </select>
+      <div style="display:flex; gap:10px;">
+        <button class="btn-step-minus" style="flex:1; width:auto;" onclick="closeEditProduct()">Annulla</button>
+        <button class="btn-primary-full" style="flex:1;" onclick="saveEditProduct()">Salva</button>
+      </div>
     </div>
   </div>
 
@@ -2557,7 +2579,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v25";
+    const APP_VER = "v26";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3347,8 +3369,62 @@
       showToast(prod.soldOut ? `🚫 "${prod.name}" segnato ESAURITO` : `✅ "${prod.name}" di nuovo disponibile`);
     }
     function deleteProduct(prodId) {
+      const prod = appState.products.find((p) => p.id === prodId);
+      if (!confirm(`Eliminare definitivamente "${prod ? prod.name : "questo prodotto"}"?`)) return;
       appState.products = appState.products.filter((p) => p.id !== prodId);
       saveState();
+      showToast("Prodotto eliminato.");
+    }
+
+    let editingProductId = null;
+    function openEditProduct(prodId) {
+      const prod = appState.products.find((p) => p.id === prodId);
+      if (!prod) return;
+      editingProductId = prodId;
+      document.getElementById("editProdName").value = prod.name;
+      document.getElementById("editProdPrice").value = prod.price.toFixed(2).replace(".", ",");
+      document.getElementById("editProdDept").value = prod.dept === "cucina" ? "cucina" : "bar";
+      const sel = document.getElementById("editProdCatSel");
+      sel.innerHTML = "";
+      getOrderedCategories().forEach((c) => {
+        const o = document.createElement("option"); o.value = c; o.textContent = c;
+        if (c === (prod.cat || "Altro")) o.selected = true;
+        sel.appendChild(o);
+      });
+      const oNew = document.createElement("option"); oNew.value = "__new__"; oNew.textContent = "+ Nuova categoria…";
+      sel.appendChild(oNew);
+      document.getElementById("editProdCatNew").value = "";
+      document.getElementById("editProdCatNew").style.display = "none";
+      document.getElementById("editProductModal").classList.add("open");
+    }
+    function closeEditProduct() {
+      editingProductId = null;
+      document.getElementById("editProductModal").classList.remove("open");
+    }
+    function saveEditProduct() {
+      const prod = appState.products.find((p) => p.id === editingProductId);
+      if (!prod) { closeEditProduct(); return; }
+      const name = document.getElementById("editProdName").value.trim();
+      const price = parseFloat(document.getElementById("editProdPrice").value.replace(",", "."));
+      const catSel = document.getElementById("editProdCatSel").value;
+      const cat = (catSel === "__new__" ? document.getElementById("editProdCatNew").value.trim() : catSel) || "Altro";
+      if (!name || isNaN(price) || price <= 0) { alert("Inserisci nome prodotto e prezzo valido."); return; }
+      const dup = appState.products.some((p) => p.id !== prod.id && (p.cat || "Altro") === cat && p.name.trim().toLowerCase() === name.toLowerCase());
+      if (dup && !confirm(`Nella categoria "${cat}" esiste gia un prodotto chiamato "${name}". Salvare comunque?`)) return;
+      const oldCat = prod.cat || "Altro";
+      prod.name = name;
+      prod.price = Math.round(price * 100) / 100;
+      prod.dept = document.getElementById("editProdDept").value;
+      if (cat !== oldCat) {
+        prod.cat = cat;
+        appState.products = appState.products.filter((p) => p.id !== prod.id);
+        let lastIdx = -1;
+        appState.products.forEach((p, idx) => { if ((p.cat || "Altro") === cat) lastIdx = idx; });
+        if (lastIdx >= 0) appState.products.splice(lastIdx + 1, 0, prod); else appState.products.push(prod);
+      }
+      closeEditProduct();
+      saveState();
+      showToast(`✅ "${name}" aggiornato: ${prod.price.toFixed(2).replace(".", ",")} €`);
     }
 
     function getOrderedCategories() {
@@ -3555,6 +3631,7 @@
                 <button type="button" class="btn-move" title="Sposta prodotto su" ${prodIdx === 0 ? "disabled" : ""} onclick="moveProductInCategory('${p.id}', -1)">▲</button>
                 <button type="button" class="btn-move" title="Sposta prodotto giù" ${prodIdx === catProducts.length - 1 ? "disabled" : ""} onclick="moveProductInCategory('${p.id}', 1)">▼</button>
                 <button type="button" onclick="toggleSoldOut('${p.id}')" style="padding:7px 10px; border-radius:8px; border:1px solid ${p.soldOut ? "var(--green)" : "#e5483a"}; background:transparent; color:${p.soldOut ? "var(--green)" : "#e5483a"}; font-weight:800; cursor:pointer;">${p.soldOut ? "✅ Disponibile" : "🚫 Esaurito"}</button>
+                <button type="button" onclick="openEditProduct('${p.id}')" style="padding:7px 10px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">✏️ Modifica</button>
                 <button type="button" class="btn-del" onclick="deleteProduct('${p.id}')">Elimina</button>
               </div>
             `;
