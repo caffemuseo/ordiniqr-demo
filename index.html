@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v24</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v25</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v24)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v25)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1439,6 +1439,16 @@
       </div>
     </div>
 
+    <div style="border:1px solid var(--card-border); border-radius:14px; padding:14px; margin:12px 0;">
+      <div style="font-weight:900; font-size:1.1rem; margin-bottom:8px;">🌙 Chiusura giornata</div>
+      <div id="dayStats" style="line-height:1.7;"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+        <button class="btn-takeaway" style="flex:1; min-width:180px;" onclick="openCloseDayModal()">🌙 Chiudi giornata</button>
+        <button onclick="exportDayCsv()" style="flex:1; min-width:180px; padding:12px; border-radius:12px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">⬇️ Esporta ordini oggi (CSV)</button>
+      </div>
+      <div id="closuresHistory" style="margin-top:10px; color:var(--text-muted); font-size:0.92rem; line-height:1.6;"></div>
+    </div>
+
     <div class="filter-pills">
       <button class="filter-pill active" id="filt-all" onclick="setSummaryFilter('all')">Tutti</button>
       <button class="filter-pill" id="filt-unpaid" onclick="setSummaryFilter('unpaid')">🔴 Da Pagare</button>
@@ -1449,6 +1459,16 @@
   </section>
 
   <!-- MODALI -->
+  <div class="modal-backdrop" id="closeDayModal">
+    <div class="modal-box">
+      <h2 style="margin-bottom:8px;">🌙 Chiusura giornata</h2>
+      <div id="closeDaySummary" style="line-height:1.8; margin-bottom:14px;"></div>
+      <button class="btn-primary-full" style="margin-bottom:10px;" onclick="closeDay(false)">Chiudi e cancella solo i pagati</button>
+      <button class="btn-primary-full" style="margin-bottom:10px; background:#e5483a; color:#fff;" onclick="closeDay(true)">Chiudi tutto, anche i da pagare</button>
+      <button class="btn-step-minus" style="width:100%;" onclick="document.getElementById('closeDayModal').classList.remove('open')">Annulla</button>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="pwdModal">
     <div class="modal-box">
       <h2 style="margin-bottom:8px;">Accesso Admin</h2>
@@ -1588,7 +1608,8 @@
       staffNames: { camerieri: [], cucina: [], bar: [] },
       occupiedTables: {},
       orders: [],
-      reservations: []
+      reservations: [],
+      closures: []
     };
 
     function loadLocalState() {
@@ -1881,6 +1902,10 @@
         }
       }
 
+      if (rootData.closures !== undefined) {
+        appState.closures = Object.values(rootData.closures || {}).filter((c) => c && c.id)
+          .sort((a, b) => (b.closedAt || 0) - (a.closedAt || 0));
+      }
       if (rootData.reservations !== undefined) {
         appState.reservations = Object.values(rootData.reservations || {})
           .filter((r) => r && r.id)
@@ -1913,7 +1938,7 @@
       try {
         let root;
         if (firebase.auth().currentUser) {
-          const parts = ["settings", "occupiedTables", "orders", "reservations"];
+          const parts = ["settings", "occupiedTables", "orders", "reservations", "closures"];
           const responses = await Promise.all(parts.map(async (p) => fetch(await restUrl(ROOT + "/" + p), { cache: "no-store" })));
           if (responses.some((r) => r.status === 401 || r.status === 403)) {
             dbPermissionError = true;
@@ -2017,6 +2042,7 @@
       const cloudRoot = {};
       let ordersUnsub = null;
       let reservationsUnsub = null;
+      let closuresUnsub = null;
       db.ref(ROOT + "/settings").on("value", (snap) => {
         cloudRoot.settings = snap.val();
         if (!snap.exists() && gestoreUnlocked) saveSettingsToCloud();
@@ -2040,6 +2066,7 @@
         }
         if (ordersUnsub) { ordersUnsub(); ordersUnsub = null; }
         if (reservationsUnsub) { reservationsUnsub(); reservationsUnsub = null; }
+        if (closuresUnsub) { closuresUnsub(); closuresUnsub = null; }
         cloudRoot.__staff = Boolean(validUser);
         cloudRoot.__ordersLoaded = false;
         ordersSyncReady = false;
@@ -2060,6 +2087,10 @@
           const resCb = (snap) => { cloudRoot.reservations = snap.val() || {}; applyCloudRootSnapshot(cloudRoot); };
           resRef.on("value", resCb, handleFirebaseError);
           reservationsUnsub = () => resRef.off("value", resCb);
+          const cloRef = db.ref(ROOT + "/closures");
+          const cloCb = (snap) => { cloudRoot.closures = snap.val() || {}; applyCloudRootSnapshot(cloudRoot); };
+          cloRef.on("value", cloCb, handleFirebaseError);
+          closuresUnsub = () => cloRef.off("value", cloCb);
           if (gestoreUnlocked && cloudRoot.settings === null) saveSettingsToCloud();
         }
         checkStaffPinGate();
@@ -2526,7 +2557,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v24";
+    const APP_VER = "v25";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3983,6 +4014,95 @@
       showToast("Storico pagati pulito.");
     }
 
+    function eur(v) { return v.toFixed(2).replace(".", ",") + " €"; }
+    function dayStatsCalc() {
+      const today = todayStr();
+      const isToday = (o) => { const d = new Date(o.createdAt || 0); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0") === today; };
+      const sum = (arr) => arr.reduce((s,o)=>s+o.items.reduce((a,i)=>a+i.qty*i.price,0),0);
+      const todayOrders = appState.orders.filter(isToday);
+      const paid = todayOrders.filter((o)=>o.paid);
+      const unpaidAll = appState.orders.filter((o)=>!o.paid);
+      return {
+        today: today,
+        tablesTotal: sum(paid.filter((o)=>!isTakeaway(o))),
+        takeawayTotal: sum(paid.filter((o)=>isTakeaway(o))),
+        total: sum(paid),
+        paidCount: paid.length,
+        avg: paid.length ? sum(paid)/paid.length : 0,
+        unpaidTotal: sum(unpaidAll),
+        unpaidCount: unpaidAll.length
+      };
+    }
+    function renderDayStats() {
+      const el = document.getElementById("dayStats"); if (!el) return;
+      const s = dayStatsCalc();
+      el.innerHTML = `Incassato oggi: <strong>${eur(s.total)}</strong> (tavoli ${eur(s.tablesTotal)} • asporto ${eur(s.takeawayTotal)})<br>` +
+        `Ordini pagati: <strong>${s.paidCount}</strong> • scontrino medio <strong>${eur(s.avg)}</strong><br>` +
+        (s.unpaidCount ? `⚠️ Ancora da pagare: <strong>${eur(s.unpaidTotal)}</strong> (${s.unpaidCount} ordini)` : `✅ Nessun ordine da pagare`);
+      const hist = document.getElementById("closuresHistory");
+      const last = (appState.closures||[]).slice(0,5);
+      hist.innerHTML = last.length ? "<strong>Ultime chiusure:</strong><br>" + last.map((c)=>`${escHtml(c.date)} • ${eur(c.total||0)} • ${c.ordersCount||0} ordini`).join("<br>") : "";
+    }
+    function openCloseDayModal() {
+      const s = dayStatsCalc();
+      document.getElementById("closeDaySummary").innerHTML =
+        `Incassato oggi: <strong>${eur(s.total)}</strong><br>Tavoli ${eur(s.tablesTotal)} • Asporto ${eur(s.takeawayTotal)}<br>` +
+        `Ordini pagati: ${s.paidCount} • scontrino medio ${eur(s.avg)}<br>` +
+        (s.unpaidCount ? `⚠️ Da pagare rimasti: <strong>${eur(s.unpaidTotal)}</strong> (${s.unpaidCount})` : `✅ Nessun da pagare rimasto`);
+      document.getElementById("closeDayModal").classList.add("open");
+    }
+    async function closeDay(deleteUnpaidToo) {
+      const s = dayStatsCalc();
+      const toDelete = appState.orders.filter((o)=>o.paid || deleteUnpaidToo);
+      const record = {
+        id: "clo_" + Date.now(), date: s.today, closedAt: Date.now(),
+        total: Math.round(s.total*100)/100, tablesTotal: Math.round(s.tablesTotal*100)/100,
+        takeawayTotal: Math.round(s.takeawayTotal*100)/100, ordersCount: s.paidCount,
+        avg: Math.round(s.avg*100)/100,
+        unpaidDeletedTotal: deleteUnpaidToo ? Math.round(s.unpaidTotal*100)/100 : 0,
+        closedBy: getWho("cameriere")
+      };
+      document.getElementById("closeDayModal").classList.remove("open");
+      appState.closures = [record, ...(appState.closures||[])];
+      const delIds = new Set(toDelete.map((o)=>o.id));
+      appState.orders = appState.orders.filter((o)=>!delIds.has(o.id));
+      // prenotazioni passate o arrivate oggi: via
+      const oldRes = (appState.reservations||[]).filter((r)=>r.date < s.today || (r.date === s.today && r.status === "arrivata"));
+      appState.reservations = (appState.reservations||[]).filter((r)=>!oldRes.includes(r));
+      saveLocalCache(); renderAllViews();
+      if (useFirebase && db) {
+        try {
+          await db.ref(`${ROOT}/closures/${record.id}`).set(record);
+          for (const id of delIds) await db.ref(`${ROOT}/orders/${id}`).remove();
+          for (const r of oldRes) await db.ref(`${ROOT}/reservations/${r.id}`).remove();
+        } catch(e){ handleFirebaseError(e); }
+      }
+      // libera i tavoli senza ordini da pagare
+      for (let t = 1; t <= appState.maxTables; t++) {
+        if (appState.occupiedTables[String(t)] && !appState.orders.some((o)=>!isTakeaway(o) && o.table===t && !o.paid)) {
+          syncTableOccupancyToCloud(t, false);
+        }
+      }
+      showToast(`🌙 Giornata chiusa: incassati ${eur(s.total)}`);
+    }
+    function exportDayCsv() {
+      const s = dayStatsCalc();
+      const rows = [["ora","tipo","tavolo_o_nome","prodotti","totale","pagato","note"]];
+      appState.orders.forEach((o)=>{
+        const d = new Date(o.createdAt||0);
+        const ds = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+        if (ds !== s.today) return;
+        rows.push([o.time||"", isTakeaway(o)?"asporto":"tavolo", isTakeaway(o)?(o.customerName||""):o.table,
+          o.items.map((i)=>i.qty+"x "+i.name).join("; "),
+          o.items.reduce((a,i)=>a+i.qty*i.price,0).toFixed(2).replace(".",","),
+          o.paid?"si":"no", o.note||""]);
+      });
+      const csv = rows.map((r)=>r.map((c)=>'"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["\ufeff"+csv], {type:"text/csv"}));
+      a.download = "ordini-" + s.today + ".csv";
+      a.click(); URL.revokeObjectURL(a.href);
+    }
     function renderRiepilogoView() {
       let unpaidTotal = 0;
       let paidTotal = 0;
@@ -3995,6 +4115,7 @@
 
       document.getElementById("kpiUnpaidTotal").textContent = `${unpaidTotal.toFixed(2).replace(".", ",")} €`;
       document.getElementById("kpiPaidTotal").textContent = `${paidTotal.toFixed(2).replace(".", ",")} €`;
+      renderDayStats();
 
       const list = document.getElementById("riepilogoOrdersList");
       let filtered = appState.orders.slice().reverse();
