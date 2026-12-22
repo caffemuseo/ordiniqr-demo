@@ -1,9 +1,9 @@
-// Ordini Caffe Museo - Service Worker v23
+// Ordini Caffe Museo - Service Worker v24
 // A ogni nuova versione alza il numero qui e APP_VER in index.html.
 // Il nome cache include la cartella del sito: cosi versione vera e demo,
 // anche sullo stesso dominio, non si sovrascrivono la cache a vicenda.
 const SCOPE_SLUG = new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi, '-');
-const CACHE_NAME = 'ordini' + SCOPE_SLUG + 'v23';
+const CACHE_NAME = 'ordini' + SCOPE_SLUG + 'v24';
 const ASSETS = [
   './',
   './index.html',

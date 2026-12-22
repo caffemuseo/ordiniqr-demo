@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v23</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v24</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v23)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v24)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1894,6 +1894,7 @@
       appState.orders = incomingOrders;
       appState.occupiedTables = incomingOcc;
       hasReceivedInitialCloudSync = true;
+      dbPermissionError = false;
       updateDbConnectionLed(true);
       saveLocalCache();
 
@@ -1912,14 +1913,16 @@
       try {
         let root;
         if (firebase.auth().currentUser) {
-          const res = await fetch(await restUrl(ROOT), { cache: "no-store" });
-          if (res.status === 401 || res.status === 403) {
+          const parts = ["settings", "occupiedTables", "orders", "reservations"];
+          const responses = await Promise.all(parts.map(async (p) => fetch(await restUrl(ROOT + "/" + p), { cache: "no-store" })));
+          if (responses.some((r) => r.status === 401 || r.status === 403)) {
             dbPermissionError = true;
             updateDbConnectionLed(false, "Errore Permessi DB");
             return;
           }
-          if (!res.ok) return;
-          root = (await res.json()) || {};
+          if (responses.some((r) => !r.ok)) return;
+          root = {};
+          for (let i = 0; i < parts.length; i++) root[parts[i]] = (await responses[i].json()) || {};
           root.__staff = true;
           root.__ordersLoaded = true;
         } else {
@@ -2523,7 +2526,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v23";
+    const APP_VER = "v24";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
