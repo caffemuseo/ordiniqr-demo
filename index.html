@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v26</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v27</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v26)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v27)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1341,6 +1341,16 @@
       <div class="qr-cards-grid" id="qrCodesGrid"></div>
     </div>
 
+    <div class="section-heading no-print">Reparti</div>
+    <div class="admin-box no-print">
+      <p class="helper-text" style="margin-top:0;">Ogni reparto ha la sua schermata in alto, come Cucina e Bar. Esempi: Pizzeria, Dolci, Bancone, Griglia.</p>
+      <div id="departmentsList" style="margin-bottom:12px;"></div>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="newDeptName" class="input-dark" maxlength="24" placeholder="Nome nuovo reparto (es. Pizzeria)" onkeydown="if(event.key==='Enter'){event.preventDefault();addDepartment();}" />
+        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="addDepartment()">+ Aggiungi reparto</button>
+      </div>
+    </div>
+
     <div class="section-heading no-print">Categorie e prodotti</div>
     <div class="admin-box no-print">
       <div class="form-grid">
@@ -1348,10 +1358,7 @@
           <select id="newProdCatSel" class="input-dark" onchange="onCatSelChange()"></select>
           <input type="text" id="newProdCat" class="input-dark" placeholder="Nome nuova categoria" style="display:none;" />
         </div>
-        <select id="newProdDept" class="input-dark">
-          <option value="bar">Reparto: BAR</option>
-          <option value="cucina">Reparto: CUCINA</option>
-        </select>
+        <select id="newProdDept" class="input-dark"></select>
         <input type="text" id="newProdName" class="input-dark form-full" placeholder="Nome prodotto (es. Espresso)" />
         <input type="number" step="0.10" id="newProdPrice" class="input-dark form-full" placeholder="Prezzo € (es. 1.20)" />
       </div>
@@ -1480,10 +1487,7 @@
       <select id="editProdCatSel" class="input-dark" style="margin:6px 0 8px;" onchange="document.getElementById('editProdCatNew').style.display=this.value==='__new__'?'block':'none'"></select>
       <input id="editProdCatNew" class="input-dark" placeholder="Nome nuova categoria" style="display:none; margin-bottom:12px;" />
       <label style="font-size:0.85rem; font-weight:800;">Reparto</label>
-      <select id="editProdDept" class="input-dark" style="margin:6px 0 16px;">
-        <option value="bar">BAR</option>
-        <option value="cucina">CUCINA</option>
-      </select>
+      <select id="editProdDept" class="input-dark" style="margin:6px 0 16px;"></select>
       <div style="display:flex; gap:10px;">
         <button class="btn-step-minus" style="flex:1; width:auto;" onclick="closeEditProduct()">Annulla</button>
         <button class="btn-primary-full" style="flex:1;" onclick="saveEditProduct()">Salva</button>
@@ -1627,6 +1631,7 @@
         { id: "p8", cat: "Cucina", name: "Tagliere", price: 12.00, dept: "cucina" },
         { id: "p9", cat: "Cucina", name: "Toast Prosciutto e Formaggio", price: 5.00, dept: "cucina" }
       ],
+      departments: [{ id: "cucina", name: "Cucina" }, { id: "bar", name: "Bar" }],
       staffNames: { camerieri: [], cucina: [], bar: [] },
       occupiedTables: {},
       orders: [],
@@ -1643,6 +1648,129 @@
     }
 
     let appState = loadLocalState();
+
+    // ---- Reparti dinamici ----
+    function getDepartments() {
+      let deps = Array.isArray(appState.departments) ? appState.departments.filter((d) => d && d.id && d.name) : [];
+      if (!deps.some((d) => d.id === "cucina")) deps.unshift({ id: "cucina", name: "Cucina" });
+      if (!deps.some((d) => d.id === "bar")) deps.splice(1, 0, { id: "bar", name: "Bar" });
+      // reparti presenti nei prodotti ma non in elenco (sicurezza)
+      (appState.products || []).forEach((p) => {
+        if (p.dept && !deps.some((d) => d.id === p.dept)) deps.push({ id: p.dept, name: p.dept });
+      });
+      appState.departments = deps;
+      return deps;
+    }
+    function deptName(id) {
+      const d = getDepartments().find((x) => x.id === id);
+      return d ? d.name : (id || "");
+    }
+    function deptStatus(ord, dept) {
+      if (ord.deptStatus && ord.deptStatus[dept]) return ord.deptStatus[dept];
+      if (dept === "cucina") return ord.statusCucina || "none";
+      if (dept === "bar") return ord.statusBar || "none";
+      return (ord.items || []).some((i) => i.dept === dept) ? "attesa" : "none";
+    }
+    function setDeptStatus(ord, dept, status) {
+      if (!ord.deptStatus || typeof ord.deptStatus !== "object") ord.deptStatus = {};
+      ord.deptStatus[dept] = status;
+      if (dept === "cucina") ord.statusCucina = status;
+      if (dept === "bar") ord.statusBar = status;
+    }
+    function orderDeptIds(ord) {
+      return [...new Set((ord.items || []).map((i) => i.dept).filter(Boolean))];
+    }
+    function slugDept(name) {
+      return name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24);
+    }
+    function addDepartment() {
+      const inp = document.getElementById("newDeptName");
+      const name = inp.value.trim().slice(0, 24);
+      if (!name) { alert("Scrivi il nome del reparto."); return; }
+      const id = slugDept(name);
+      if (!id || ["cliente","cameriere","riepilogo","gestore","admin"].includes(id)) { alert("Nome reparto non valido."); return; }
+      if (getDepartments().some((d) => d.id === id || d.name.toLowerCase() === name.toLowerCase())) { alert("Questo reparto esiste gia."); return; }
+      appState.departments.push({ id, name });
+      if (!appState.staffNames) appState.staffNames = {};
+      if (!appState.staffNames[id]) appState.staffNames[id] = [];
+      inp.value = "";
+      saveState();
+      showToast(`✅ Reparto "${name}" aggiunto: trovi la sua schermata in alto`);
+    }
+    function renameDepartment(id) {
+      const d = getDepartments().find((x) => x.id === id); if (!d) return;
+      const name = prompt("Nuovo nome del reparto:", d.name);
+      if (name === null) return;
+      const clean = name.trim().slice(0, 24);
+      if (!clean) return;
+      if (getDepartments().some((x) => x.id !== id && x.name.toLowerCase() === clean.toLowerCase())) { alert("Esiste gia un reparto con questo nome."); return; }
+      d.name = clean; saveState(); showToast(`Reparto rinominato in "${clean}"`);
+    }
+    function deleteDepartment(id) {
+      const d = getDepartments().find((x) => x.id === id); if (!d) return;
+      const used = appState.products.filter((p) => p.dept === id).length;
+      if (used) { alert(`Non posso eliminare "${d.name}": ci sono ${used} prodotti assegnati. Spostali prima su un altro reparto.`); return; }
+      if (!confirm(`Eliminare il reparto "${d.name}"?`)) return;
+      appState.departments = getDepartments().filter((x) => x.id !== id);
+      if (currentActiveTab === id) switchTab("cameriere");
+      saveState(); showToast(`Reparto "${d.name}" eliminato`);
+    }
+    function renderDepartmentsAdmin() {
+      const box = document.getElementById("departmentsList"); if (!box) return;
+      box.innerHTML = getDepartments().map((d) => {
+        const count = appState.products.filter((p) => p.dept === d.id).length;
+        const base = d.id === "cucina" || d.id === "bar";
+        return `<div style="display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--card-border);">
+          <strong style="flex:1;">${escHtml(d.name)}</strong><span style="color:var(--text-muted); font-size:0.85rem;">${count} prodotti</span>
+          <button type="button" onclick="renameDepartment('${d.id}')" style="padding:7px 10px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">✏️ Rinomina</button>
+          ${base ? "" : `<button type="button" class="btn-del" onclick="deleteDepartment('${d.id}')">Elimina</button>`}
+        </div>`;
+      }).join("");
+      ["newProdDept", "editProdDept"].forEach((selId) => {
+        const sel = document.getElementById(selId); if (!sel) return;
+        const cur = sel.value;
+        sel.innerHTML = getDepartments().map((d) => `<option value="${d.id}">${selId === "newProdDept" ? "Reparto: " : ""}${escHtml(d.name.toUpperCase())}</option>`).join("");
+        if (cur && getDepartments().some((d) => d.id === cur)) sel.value = cur;
+      });
+    }
+    function renderDepartmentScreens() {
+      const deps = getDepartments();
+      const nav = document.getElementById("topNav");
+      const camBtn = nav.querySelector('[data-tab="cameriere"]');
+      deps.forEach((d) => {
+        let btn = nav.querySelector(`[data-tab="${d.id}"]`);
+        if (!btn) {
+          btn = document.createElement("button");
+          btn.className = "nav-tab"; btn.dataset.tab = d.id;
+          btn.onclick = () => switchTab(d.id);
+          nav.insertBefore(btn, camBtn);
+        }
+        btn.innerHTML = `${escHtml(d.name)}<span class="tab-badge-count" id="badge_${d.id}" style="display:none;">0</span>`;
+        btn.classList.toggle("active", currentActiveTab === d.id);
+        let sec = document.getElementById("view-" + d.id);
+        if (!sec) {
+          sec = document.createElement("section");
+          sec.id = "view-" + d.id; sec.className = "view-section";
+          sec.innerHTML = `<div class="dept-header-row"><h1 class="page-big-title" style="margin:0;">${escHtml(d.name)}</h1>
+            <button class="btn-sound-test" onclick="enableStaffAlerts()">🔔 Attiva Audio e Notifiche</button></div>
+            <div class="who-row"><select id="whoSel_${d.id}" class="input-dark" onchange="setWho('${d.id}', this.value)"></select></div>
+            <div class="orders-feed" id="${d.id}OrdersList"></div>`;
+          document.getElementById("view-cameriere").before(sec);
+        } else {
+          const title = sec.querySelector(".page-big-title"); if (title) title.textContent = d.name;
+        }
+        sec.classList.toggle("active", currentActiveTab === d.id);
+      });
+      // rimuovi schermate di reparti eliminati
+      nav.querySelectorAll(".nav-tab").forEach((b) => {
+        const t = b.dataset.tab;
+        if (!["gestore","cliente","cameriere","riepilogo"].includes(t) && !deps.some((d) => d.id === t)) b.remove();
+      });
+      document.querySelectorAll(".view-section").forEach((s) => {
+        const t = s.id.replace("view-", "");
+        if (!["gestore","cliente","cameriere","riepilogo"].includes(t) && !deps.some((d) => d.id === t)) s.remove();
+      });
+    }
     let clientTable = 1;
     let clientCart = {};
     let clientOrderingAgain = false;
@@ -1806,8 +1934,7 @@
         knownOrderSnapshots = {};
         nextOrders.forEach((o) => {
           knownOrderSnapshots[o.id] = {
-            statusCucina: o.statusCucina || "none",
-            statusBar: o.statusBar || "none"
+            deptStatus: { ...(o.deptStatus || {}), cucina: o.statusCucina || "none", bar: o.statusBar || "none" }
           };
         });
         return;
@@ -1819,36 +1946,33 @@
 
       nextOrders.forEach((o) => {
         const prev = knownOrderSnapshots[o.id];
-        const curC = o.statusCucina || "none";
-        const curB = o.statusBar || "none";
-        const hasC = curC === "attesa" || curC === "pronto";
-        const hasB = curB === "attesa" || curB === "pronto";
+        const deptIds = orderDeptIds(o);
+        const curMap = {}; deptIds.forEach((d) => { curMap[d] = deptStatus(o, d); });
 
         if (!prev) {
           // Nuovo ordine arrivato!
           // Suona su Cucina (se ha piatti cucina), su Bar (se ha bevande bar),
           // e su Cameriere / Riepilogo / Admin per ogni nuovo ordine.
           const isStaffMonitorTab = !isClientQrSession && tab !== "cliente";
+          const isDeptTab = getDepartments().some((d) => d.id === tab);
           const relevant =
             tab === "cameriere" ||
             tab === "riepilogo" ||
-            (tab === "cucina" && hasC) ||
-            (tab === "bar" && hasB) ||
-            (isStaffMonitorTab && tab !== "cucina" && tab !== "bar");
+            (isDeptTab && (curMap[tab] === "attesa" || curMap[tab] === "pronto")) ||
+            (isStaffMonitorTab && !isDeptTab);
 
           if (relevant && beep !== "pronto") {
             beep = "nuovo";
             msg = isTakeaway(o) ? `🔔 Nuovo ASPORTO ${o.customerName || ""} ritiro ${o.pickupTime || ""}!` : `🔔 Nuovo ordine al Tavolo ${o.table}!`;
           }
         } else {
-          if (curC === "pronto" && prev.statusCucina !== "pronto") {
-            beep = "pronto";
-            msg = `🔔 ${orderPlaceLabel(o).replace(/<[^>]*>/g, "")}: CUCINA PRONTA!`;
-          }
-          if (curB === "pronto" && prev.statusBar !== "pronto") {
-            beep = "pronto";
-            msg = `🔔 ${orderPlaceLabel(o).replace(/<[^>]*>/g, "")}: BAR PRONTO!`;
-          }
+          deptIds.forEach((d) => {
+            const prevStatus = prev.deptStatus ? prev.deptStatus[d] : (d === "cucina" ? prev.statusCucina : prev.statusBar);
+            if (curMap[d] === "pronto" && prevStatus !== "pronto") {
+              beep = "pronto";
+              msg = `🔔 ${orderPlaceLabel(o).replace(/<[^>]*>/g, "")}: ${deptName(d).toUpperCase()} PRONTO!`;
+            }
+          });
         }
       });
 
@@ -1856,8 +1980,7 @@
       const nextMap = {};
       nextOrders.forEach((o) => {
         nextMap[o.id] = {
-          statusCucina: o.statusCucina || "none",
-          statusBar: o.statusBar || "none"
+          deptStatus: { ...(o.deptStatus || {}), cucina: o.statusCucina || "none", bar: o.statusBar || "none" }
         };
       });
       knownOrderSnapshots = nextMap;
@@ -1893,8 +2016,11 @@
         if (Array.isArray(s.products)) {
           appState.products = s.products;
         }
+        if (Array.isArray(s.departments)) appState.departments = s.departments;
         if (s.staffNames && typeof s.staffNames === "object") {
-          appState.staffNames = { camerieri: normNames(s.staffNames.camerieri), cucina: normNames(s.staffNames.cucina), bar: normNames(s.staffNames.bar) };
+          appState.staffNames = {};
+          Object.keys(s.staffNames).forEach((k) => { appState.staffNames[k] = normNames(s.staffNames[k]); });
+          if (!appState.staffNames.camerieri) appState.staffNames.camerieri = [];
         }
       }
 
@@ -2156,7 +2282,8 @@
           venueName: appState.venueName,
           logoDataUrl: appState.logoDataUrl,
           products: appState.products,
-          staffNames: { camerieri: getStaffNames("camerieri"), cucina: getStaffNames("cucina"), bar: getStaffNames("bar") }
+          departments: getDepartments(),
+          staffNames: (() => { const out = { camerieri: getStaffNames("camerieri") }; getDepartments().forEach((d) => { out[d.id] = getStaffNames(d.id); }); return out; })()
         };
         db.ref(ROOT + "/settings").set(settingsPayload, handleFirebaseError);
       }
@@ -2579,7 +2706,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v26";
+    const APP_VER = "v27";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -2621,7 +2748,7 @@
       } else {
         isClientQrSession = false;
         checkStaffPinGate();
-        if (vParam && ["cliente", "cucina", "bar", "cameriere", "riepilogo"].includes(vParam)) {
+        if (vParam && (["cliente", "cameriere", "riepilogo"].includes(vParam) || getDepartments().some((d) => d.id === vParam))) {
           switchTab(vParam);
         } else {
           switchTab("cameriere");
@@ -2976,6 +3103,8 @@
 
       const hasBar = items.some((i) => i.dept === "bar");
       const hasCucina = items.some((i) => i.dept === "cucina");
+      const newDeptStatus = {};
+      [...new Set(items.map((i) => i.dept))].forEach((d) => { newDeptStatus[d] = "attesa"; });
 
       const nowTs = Date.now();
       const newOrder = {
@@ -2988,6 +3117,7 @@
         time: new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }),
         statusBar: hasBar ? "attesa" : "none",
         statusCucina: hasCucina ? "attesa" : "none",
+        deptStatus: newDeptStatus,
         deliveredByWaiter: false,
         paid: false,
         paidTime: null,
@@ -3163,11 +3293,7 @@
     }
 
     function setStaffNames(role, list) {
-      appState.staffNames = {
-        camerieri: getStaffNames("camerieri"),
-        cucina: getStaffNames("cucina"),
-        bar: getStaffNames("bar")
-      };
+      if (!appState.staffNames) appState.staffNames = {};
       appState.staffNames[role] = list;
       saveState();
     }
@@ -3197,7 +3323,7 @@
       if (!box) return;
       const ae = document.activeElement;
       if (ae && ae.tagName === "INPUT" && box.contains(ae) && ae.value) return;
-      const groups = [["camerieri", "Camerieri"], ["cucina", "Cucina"], ["bar", "Bar"]];
+      const groups = [["camerieri", "Camerieri"], ...getDepartments().map((d) => [d.id, d.name])];
       box.innerHTML = groups.map(([k, label]) => {
         const list = getStaffNames(k);
         const chips = list.length
@@ -3222,7 +3348,7 @@
     }
 
     function renderWhoSelects() {
-      ["cucina", "bar", "cameriere"].forEach((view) => {
+      [...getDepartments().map((d) => d.id), "cameriere"].forEach((view) => {
         const sel = document.getElementById("whoSel_" + view);
         if (!sel || document.activeElement === sel) return;
         const names = getStaffNames(whoKey(view));
@@ -3236,8 +3362,9 @@
 
     function readyByLabel(ord) {
       const parts = [];
-      if (ord.readyByCucina) parts.push("cucina: " + ord.readyByCucina);
-      if (ord.readyByBar) parts.push("bar: " + ord.readyByBar);
+      if (ord.readyByDept) Object.keys(ord.readyByDept).forEach((d) => { if (ord.readyByDept[d]) parts.push(deptName(d).toLowerCase() + ": " + ord.readyByDept[d]); });
+      if (!parts.length && ord.readyByCucina) parts.push("cucina: " + ord.readyByCucina);
+      if (!parts.length && ord.readyByBar) parts.push("bar: " + ord.readyByBar);
       return parts.length ? `<span class="ticket-meta" style="display:block;">✅ ${escHtml(parts.join(" • "))}</span>` : "";
     }
 
@@ -3383,7 +3510,8 @@
       editingProductId = prodId;
       document.getElementById("editProdName").value = prod.name;
       document.getElementById("editProdPrice").value = prod.price.toFixed(2).replace(".", ",");
-      document.getElementById("editProdDept").value = prod.dept === "cucina" ? "cucina" : "bar";
+      renderDepartmentsAdmin();
+      document.getElementById("editProdDept").value = prod.dept;
       const sel = document.getElementById("editProdCatSel");
       sel.innerHTML = "";
       getOrderedCategories().forEach((c) => {
@@ -3485,7 +3613,7 @@
       });
       if (changed) {
         saveState();
-        showToast(`Categoria "${catName}" spostata su ${newDept.toUpperCase()}!`);
+        showToast(`Categoria "${catName}" spostata su ${deptName(newDept).toUpperCase()}!`);
       }
     }
 
@@ -3494,7 +3622,7 @@
       if (prod && prod.dept !== newDept) {
         prod.dept = newDept;
         saveState();
-        showToast(`"${prod.name}" spostato su ${newDept.toUpperCase()}!`);
+        showToast(`"${prod.name}" spostato su ${deptName(newDept).toUpperCase()}!`);
       }
     }
 
@@ -3538,6 +3666,7 @@
     }
 
     function renderGestoreView() {
+      renderDepartmentsAdmin();
       renderCatSelect();
       renderStaffNamesBox();
       const venueInput = document.getElementById("venueNameInput");
@@ -3581,9 +3710,7 @@
           const groupCard = document.createElement("div");
           groupCard.className = "admin-cat-group";
 
-          const allCucina = catProducts.length > 0 && catProducts.every((p) => p.dept === "cucina");
-          const allBar = catProducts.length > 0 && catProducts.every((p) => p.dept === "bar");
-          const catDeptValue = allCucina ? "cucina" : (allBar ? "bar" : "misto");
+          const catDeptValue = catProducts.length && catProducts.every((p) => p.dept === catProducts[0].dept) ? catProducts[0].dept : "misto";
 
           const header = document.createElement("div");
           header.className = `admin-cat-header cat-theme-${themeIdx}`;
@@ -3600,8 +3727,7 @@
                 style="background:var(--bg); color:var(--text); border:1px solid var(--card-border); border-radius:8px; padding:5px 8px; font-size:0.78rem; font-weight:800; cursor:pointer;"
               >
                 ${catDeptValue === "misto" ? `<option value="misto" selected>Reparto: MISTO</option>` : ""}
-                <option value="bar" ${catDeptValue === "bar" ? "selected" : ""}>BAR</option>
-                <option value="cucina" ${catDeptValue === "cucina" ? "selected" : ""}>CUCINA</option>
+                ${getDepartments().map((d) => `<option value="${d.id}" ${catDeptValue === d.id ? "selected" : ""}>${escHtml(d.name.toUpperCase())}</option>`).join("")}
               </select>
               <button type="button" class="btn-move" title="Sposta categoria su" ${catIdx === 0 ? "disabled" : ""} onclick="moveCategory(${catIdx}, -1)">▲</button>
               <button type="button" class="btn-move" title="Sposta categoria giù" ${catIdx === categories.length - 1 ? "disabled" : ""} onclick="moveCategory(${catIdx}, 1)">▼</button>
@@ -3622,8 +3748,7 @@
                     class="badge-dept ${p.dept === "cucina" ? "badge-cucina" : "badge-bar"}"
                     style="border:1px solid currentColor; cursor:pointer; padding:2px 6px;"
                   >
-                    <option value="bar" style="background:#0b0e14; color:#38bdf8;" ${p.dept === "bar" ? "selected" : ""}>BAR</option>
-                    <option value="cucina" style="background:#0b0e14; color:#fb923c;" ${p.dept === "cucina" ? "selected" : ""}>CUCINA</option>
+                    ${getDepartments().map((d) => `<option value="${d.id}" style="background:#0b0e14; color:#fff;" ${p.dept === d.id ? "selected" : ""}>${escHtml(d.name.toUpperCase())}</option>`).join("")}
                   </select>
                 </div>
               </div>
@@ -3662,19 +3787,16 @@
       const allDone = deptItems.every((i) => (i.doneQty || 0) >= i.qty);
 
       if (allDone) {
-        if (dept === "cucina" && ord.statusCucina !== "pronto") {
-          ord.statusCucina = "pronto";
-          ord.readyByCucina = getWho("cucina");
+        if (deptStatus(ord, dept) !== "pronto") {
+          setDeptStatus(ord, dept, "pronto");
+          if (!ord.readyByDept) ord.readyByDept = {};
+          ord.readyByDept[dept] = getWho(dept);
+          if (dept === "cucina") ord.readyByCucina = getWho(dept);
+          if (dept === "bar") ord.readyByBar = getWho(dept);
           playAlertSound("pronto");
         }
-        if (dept === "bar" && ord.statusBar !== "pronto") {
-          ord.statusBar = "pronto";
-          ord.readyByBar = getWho("bar");
-          playAlertSound("pronto");
-        }
-      } else {
-        if (dept === "cucina" && ord.statusCucina === "pronto") ord.statusCucina = "attesa";
-        if (dept === "bar" && ord.statusBar === "pronto") ord.statusBar = "attesa";
+      } else if (deptStatus(ord, dept) === "pronto") {
+        setDeptStatus(ord, dept, "attesa");
       }
 
       syncSingleOrderToCloud(ord);
@@ -3684,28 +3806,29 @@
       const ord = appState.orders.find((o) => o.id === orderId);
       if (!ord) return;
 
-      const currentStatus = dept === "cucina" ? ord.statusCucina : ord.statusBar;
+      const currentStatus = deptStatus(ord, dept);
 
       if (currentStatus === "attesa") {
         ord.items.forEach((i) => {
           if (i.dept === dept) i.doneQty = i.qty;
         });
-        if (dept === "cucina") { ord.statusCucina = "pronto"; ord.readyByCucina = getWho("cucina"); }
-        if (dept === "bar") { ord.statusBar = "pronto"; ord.readyByBar = getWho("bar"); }
+        setDeptStatus(ord, dept, "pronto");
+        if (!ord.readyByDept) ord.readyByDept = {};
+        ord.readyByDept[dept] = getWho(dept);
+        if (dept === "cucina") ord.readyByCucina = getWho(dept);
+        if (dept === "bar") ord.readyByBar = getWho(dept);
         playAlertSound("pronto");
       } else if (currentStatus === "pronto") {
-        if (dept === "cucina") ord.statusCucina = "consegnato";
-        if (dept === "bar") ord.statusBar = "consegnato";
-        showToast(`${orderPlaceLabel(ord).replace(/<[^>]*>/g, "")} (${dept}) ritirato!`);
+        setDeptStatus(ord, dept, "consegnato");
+        showToast(`${orderPlaceLabel(ord).replace(/<[^>]*>/g, "")} (${deptName(dept)}) ritirato!`);
       }
 
       syncSingleOrderToCloud(ord);
     }
 
     function buildDeptTicketsHTML(dept) {
-      const statusKey = dept === "cucina" ? "statusCucina" : "statusBar";
       const relevant = appState.orders.filter(
-        (o) => o[statusKey] === "attesa" || o[statusKey] === "pronto"
+        (o) => deptStatus(o, dept) === "attesa" || deptStatus(o, dept) === "pronto"
       ).sort((a, b) => {
         const ka = isTakeaway(a) ? (a.pickupTime || "99:99") : "99:99";
         const kb = isTakeaway(b) ? (b.pickupTime || "99:99") : "99:99";
@@ -3713,12 +3836,12 @@
       });
 
       if (relevant.length === 0) {
-        return `<p style="color:var(--text-muted);">Nessun ordine ${dept} in corso.</p>`;
+        return `<p style="color:var(--text-muted);">Nessun ordine ${escHtml(deptName(dept))} in corso.</p>`;
       }
 
       return relevant
         .map((ord) => {
-          const isReady = ord[statusKey] === "pronto";
+          const isReady = deptStatus(ord, dept) === "pronto";
           let productsHTML = "";
 
           ord.items.forEach((item, idx) => {
@@ -3758,12 +3881,11 @@
         .join("");
     }
 
-    function renderCucinaView() {
-      document.getElementById("cucinaOrdersList").innerHTML = buildDeptTicketsHTML("cucina");
-    }
-
-    function renderBarView() {
-      document.getElementById("barOrdersList").innerHTML = buildDeptTicketsHTML("bar");
+    function renderDeptViews() {
+      getDepartments().forEach((d) => {
+        const el = document.getElementById(d.id + "OrdersList");
+        if (el) el.innerHTML = buildDeptTicketsHTML(d.id);
+      });
     }
 
     // =========================================================================
@@ -3774,8 +3896,7 @@
       if (!ord) return;
       ord.deliveredByWaiter = true;
       ord.deliveredBy = getWho("cameriere");
-      if (ord.statusBar !== "none") ord.statusBar = "consegnato";
-      if (ord.statusCucina !== "none") ord.statusCucina = "consegnato";
+      orderDeptIds(ord).forEach((d) => { if (deptStatus(ord, d) !== "none") setDeptStatus(ord, d, "consegnato"); });
       syncSingleOrderToCloud(ord);
       showToast(isTakeaway(ord) ? `🛍️ Asporto ${ord.customerName || ""} consegnato!` : `Ordine Tavolo ${ord.table} consegnato!`);
     }
@@ -3884,12 +4005,10 @@
         .slice()
         .reverse()
         .map((ord) => {
-          const hasCucina = ord.statusCucina && ord.statusCucina !== "none";
-          const hasBar = ord.statusBar && ord.statusBar !== "none";
-          const isCucinaDone = !hasCucina || ord.statusCucina === "pronto" || ord.statusCucina === "consegnato";
-          const isBarDone = !hasBar || ord.statusBar === "pronto" || ord.statusBar === "consegnato";
-          const isAllReady = (hasCucina || hasBar) && isCucinaDone && isBarDone && !ord.deliveredByWaiter;
-          const isPartialReady = !isAllReady && ((hasCucina && isCucinaDone) || (hasBar && isBarDone)) && !ord.deliveredByWaiter;
+          const deptIds = orderDeptIds(ord);
+          const deptDone = (d) => ["pronto", "consegnato"].includes(deptStatus(ord, d));
+          const isAllReady = deptIds.length > 0 && deptIds.every(deptDone) && !ord.deliveredByWaiter;
+          const isPartialReady = !isAllReady && deptIds.some(deptDone) && !ord.deliveredByWaiter;
 
           let cardStateClass = "";
           let statusBadgeHtml = `<span class="waiter-status-pill waiting">⏳ Attendi ordine</span>`;
@@ -3924,12 +4043,12 @@
               ${ord.items
                 .map((i) => {
                   const doneCount = i.doneQty || 0;
-                  const deptStatus = i.dept === "cucina" ? ord.statusCucina : ord.statusBar;
+                  const itemDeptStatus = deptStatus(ord, i.dept);
                   return `
                     <div class="ticket-prod-title" style="font-size:1.1rem; margin-bottom:6px;">
                       <span><strong>${i.qty}×</strong> ${escHtml(i.name)} (${doneCount}/${i.qty})</span>
                       <span class="badge-dept ${i.dept === "cucina" ? "badge-cucina" : "badge-bar"}">
-                        ${i.dept} • ${deptStatus}
+                        ${escHtml(deptName(i.dept))} • ${itemDeptStatus}
                       </span>
                     </div>
                   `;
@@ -3969,7 +4088,7 @@
             const sub = i.qty * i.price;
             ordTotal += sub;
             rows += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:1.05rem;">
-              <span>${i.qty}× ${escHtml(i.name)} (${i.dept})</span>
+              <span>${i.qty}× ${escHtml(i.name)} (${escHtml(deptName(i.dept))})</span>
               <span>${sub.toFixed(2).replace(".", ",")} €</span>
             </div>`;
           });
@@ -4255,26 +4374,13 @@
     }
 
     function updateNavBadges() {
-      const cucinaCount = appState.orders.filter(
-        (o) => o.statusCucina === "attesa" || o.statusCucina === "pronto"
-      ).length;
-      const barCount = appState.orders.filter(
-        (o) => o.statusBar === "attesa" || o.statusBar === "pronto"
-      ).length;
       const cameriereCount = appState.orders.filter((o) => !o.deliveredByWaiter).length;
-
-      const bCuc = document.getElementById("badgeCucina");
-      const bBar = document.getElementById("badgeBar");
       const bCam = document.getElementById("badgeCameriere");
-
-      if (bCuc) {
-        bCuc.textContent = cucinaCount;
-        bCuc.style.display = cucinaCount > 0 ? "inline-block" : "none";
-      }
-      if (bBar) {
-        bBar.textContent = barCount;
-        bBar.style.display = barCount > 0 ? "inline-block" : "none";
-      }
+      getDepartments().forEach((d) => {
+        const count = appState.orders.filter((o) => ["attesa", "pronto"].includes(deptStatus(o, d.id))).length;
+        const badge = document.getElementById("badge_" + d.id) || document.getElementById("badge" + d.id.charAt(0).toUpperCase() + d.id.slice(1));
+        if (badge) { badge.textContent = count; badge.style.display = count > 0 ? "inline-block" : "none"; }
+      });
       if (bCam) {
         bCam.textContent = cameriereCount;
         bCam.style.display = cameriereCount > 0 ? "inline-block" : "none";
@@ -4282,12 +4388,12 @@
     }
 
     function renderAllViews() {
+      renderDepartmentScreens();
       renderWhoSelects();
       updateNavBadges();
       renderClientView();
       renderGestoreView();
-      renderCucinaView();
-      renderBarView();
+      renderDeptViews();
       renderCameriereView();
       renderRiepilogoView();
     }
