@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v27</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v28</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v27)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v28)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1517,6 +1517,8 @@
       </div>
       <div id="detailModalBody" style="margin-bottom:16px;"></div>
       <button class="btn-primary-full" id="btnTakeOrder" style="margin-bottom:10px;" onclick="startWaiterOrder()">➕ Prendi ordine al tavolo</button>
+      <button class="btn-primary-full" id="btnMoveTable" style="margin-bottom:10px; background:var(--accent); color:#0b0e14; display:none;" onclick="openMoveTablePicker()">🔀 Sposta / unisci a un altro tavolo</button>
+      <div id="moveTablePicker" style="display:none; margin-bottom:12px;"></div>
       <button class="btn-primary-full" style="background:var(--green);" id="btnFreeTable" onclick="freeCurrentDetailTable()">
         Incassa (Segna Pagato) e Libera Tavolo
       </button>
@@ -2706,7 +2708,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v27";
+    const APP_VER = "v28";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -4073,10 +4075,13 @@
       const unpaidTableOrders = appState.orders.filter((o) => !isTakeaway(o) && o.table === tableNum && !o.paid);
       const body = document.getElementById("detailModalBody");
       const btnFree = document.getElementById("btnFreeTable");
+      const btnMove = document.getElementById("btnMoveTable");
+      document.getElementById("moveTablePicker").style.display = "none";
 
       if (!isOcc && unpaidTableOrders.length === 0) {
         body.innerHTML = `<p style="color:var(--text-muted);">Questo tavolo è attualmente libero.</p>`;
         btnFree.style.display = "none";
+        btnMove.style.display = "none";
       } else {
         let total = 0;
         let html = "";
@@ -4105,6 +4110,7 @@
         </div>`;
         body.innerHTML = html;
         btnFree.style.display = "block";
+        btnMove.style.display = unpaidTableOrders.length ? "block" : "none";
       }
 
       document.getElementById("tableDetailModal").classList.add("open");
@@ -4133,6 +4139,46 @@
       syncTableOccupancyToCloud(selectedDetailTable, false);
       closeTableDetailModal();
       showToast(`Tavolo ${selectedDetailTable} incassato e liberato!`);
+    }
+
+
+    function openMoveTablePicker() {
+      const src = selectedDetailTable;
+      const picker = document.getElementById("moveTablePicker");
+      const today = new Date().toISOString().slice(0,10);
+      let html = `<p style="font-weight:800; margin-bottom:8px;">Sposta gli ordini del tavolo ${src} su:</p><div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:8px;">`;
+      for (let t = 1; t <= appState.maxTables; t++) {
+        if (t === src) continue;
+        const occ = Boolean(appState.occupiedTables[String(t)]) || appState.orders.some((o)=>!isTakeaway(o) && o.table===t && !o.paid);
+        const res = (appState.reservations||[]).some((r)=>r.table===t && r.date===today && r.status==="attesa");
+        const bg = occ ? "var(--red,#e5483a)" : (res ? "#f5b700" : "var(--green)");
+        const label = occ ? "unisci" : (res ? "prenotato" : "sposta");
+        html += `<button onclick="moveTableOrders(${t})" style="padding:10px 4px; border-radius:10px; border:none; background:${bg}; color:#0b0e14; font-weight:900; cursor:pointer;">${t}<br><span style="font-size:0.7rem; font-weight:800;">${label}</span></button>`;
+      }
+      html += `</div><button onclick="document.getElementById('moveTablePicker').style.display='none'" style="margin-top:10px; width:100%; padding:9px; border-radius:10px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">Annulla</button>`;
+      picker.innerHTML = html;
+      picker.style.display = "block";
+    }
+
+    function moveTableOrders(dest) {
+      const src = selectedDetailTable;
+      if (!src || dest === src) return;
+      const moving = appState.orders.filter((o) => !isTakeaway(o) && o.table === src && !o.paid);
+      if (!moving.length) { showToast("Nessun ordine aperto da spostare"); return; }
+      const destOcc = appState.orders.some((o)=>!isTakeaway(o) && o.table===dest && !o.paid);
+      const today = new Date().toISOString().slice(0,10);
+      const res = (appState.reservations||[]).find((r)=>r.table===dest && r.date===today && r.status==="attesa");
+      let msg = destOcc ? `Unire il tavolo ${src} al tavolo ${dest}? I conti si sommano sul ${dest}.` : `Spostare il tavolo ${src} sul tavolo ${dest}?`;
+      if (res) msg += `\n\n⚠️ Il tavolo ${dest} è prenotato oggi alle ${res.time} (${res.name}).`;
+      if (!confirm(msg)) return;
+      moving.forEach((o) => { o.table = dest; syncSingleOrderToCloud(o); });
+      syncTableOccupancyToCloud(dest, true);
+      syncTableOccupancyToCloud(src, false);
+      if (clientTable === src) clientTable = dest;
+      saveLocalCache();
+      closeTableDetailModal();
+      renderAllViews();
+      showToast(destOcc ? `Tavolo ${src} unito al ${dest}!` : `Tavolo ${src} spostato sul ${dest}!`);
     }
 
     // =========================================================================
