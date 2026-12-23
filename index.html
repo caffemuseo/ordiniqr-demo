@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v28</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v29</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v28)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v29)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1666,6 +1666,10 @@
     function deptName(id) {
       const d = getDepartments().find((x) => x.id === id);
       return d ? d.name : (id || "");
+    }
+    function deptCategoryNames(existingCats) {
+      // I reparti nuovi (es. Pizzeria) compaiono anche come categoria menù selezionabile
+      return getDepartments().filter((d) => d.id !== "bar" && d.id !== "cucina" && !existingCats.some((c) => c.toLowerCase() === d.name.toLowerCase())).map((d) => d.name);
     }
     function deptStatus(ord, dept) {
       if (ord.deptStatus && ord.deptStatus[dept]) return ord.deptStatus[dept];
@@ -2708,7 +2712,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v28";
+    const APP_VER = "v29";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3273,6 +3277,7 @@
       appState.products.forEach((p) => {
         if (p.cat && !cats.includes(p.cat)) cats.push(p.cat);
       });
+      deptCategoryNames(cats).forEach((c) => cats.push(c));
       const sig = cats.join("|");
       if (sel.dataset.sig === sig && !pendingCat) return;
       const cur = pendingCat || sel.value;
@@ -3521,6 +3526,10 @@
         if (c === (prod.cat || "Altro")) o.selected = true;
         sel.appendChild(o);
       });
+      deptCategoryNames(getOrderedCategories()).forEach((c) => {
+        const o = document.createElement("option"); o.value = c; o.textContent = c + " (reparto)";
+        sel.appendChild(o);
+      });
       const oNew = document.createElement("option"); oNew.value = "__new__"; oNew.textContent = "+ Nuova categoria…";
       sel.appendChild(oNew);
       document.getElementById("editProdCatNew").value = "";
@@ -3623,8 +3632,17 @@
       const prod = appState.products.find((p) => p.id === prodId);
       if (prod && prod.dept !== newDept) {
         prod.dept = newDept;
+        const dName = deptName(newDept);
+        if (newDept !== "bar" && newDept !== "cucina" && (prod.cat || "").toLowerCase() !== dName.toLowerCase()
+            && confirm(`Spostare "${prod.name}" anche nella categoria menù "${dName}"?\n\nOK = crea/usa la categoria ${dName}\nAnnulla = resta in "${prod.cat}"`)) {
+          prod.cat = dName;
+          appState.products = appState.products.filter((p) => p.id !== prod.id);
+          let lastIdx = -1;
+          appState.products.forEach((p, idx) => { if ((p.cat || "Altro") === dName) lastIdx = idx; });
+          if (lastIdx >= 0) appState.products.splice(lastIdx + 1, 0, prod); else appState.products.push(prod);
+        }
         saveState();
-        showToast(`"${prod.name}" spostato su ${deptName(newDept).toUpperCase()}!`);
+        showToast(`"${prod.name}" spostato su ${dName.toUpperCase()}!`);
       }
     }
 
