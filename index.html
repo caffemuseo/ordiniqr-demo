@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v33</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v34</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v33)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v34)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1405,6 +1405,10 @@
     <div class="section-heading">Stato Tavoli (Tocca per conto / libera)</div>
     <div class="waiter-tables-grid" id="waiterTablesGrid"></div>
 
+    <div style="display:flex; gap:8px; margin:10px 0;">
+      <button class="pay-method-btn" data-method="cash" onclick="setPayMethod('cash')" style="flex:1; padding:12px; border-radius:12px; border:2px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">💵 Contanti</button>
+      <button class="pay-method-btn" data-method="card" onclick="setPayMethod('card')" style="flex:1; padding:12px; border-radius:12px; border:2px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">💳 Carta</button>
+    </div>
     <button class="btn-takeaway" onclick="openTakeawayModal()">🛍️ Nuovo ASPORTO</button>
 
     <div class="section-heading">📅 Prenotazioni tavoli</div>
@@ -1519,6 +1523,10 @@
       <button class="btn-primary-full" id="btnTakeOrder" style="margin-bottom:10px;" onclick="startWaiterOrder()">➕ Prendi ordine al tavolo</button>
       <button class="btn-primary-full" id="btnMoveTable" style="margin-bottom:10px; background:var(--accent); color:#0b0e14; display:none;" onclick="openMoveTablePicker()">🔀 Sposta / unisci a un altro tavolo</button>
       <div id="moveTablePicker" style="display:none; margin-bottom:12px;"></div>
+    <div style="display:flex; gap:8px; margin:0 0 10px;">
+      <button class="pay-method-btn" data-method="cash" onclick="setPayMethod('cash')" style="flex:1; padding:12px; border-radius:12px; border:2px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">💵 Contanti</button>
+      <button class="pay-method-btn" data-method="card" onclick="setPayMethod('card')" style="flex:1; padding:12px; border-radius:12px; border:2px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">💳 Carta</button>
+    </div>
       <button class="btn-primary-full" id="btnPrintBill" style="margin-bottom:10px; display:none;" onclick="printTableBill()">🖨️ Stampa conto</button>
       <button class="btn-primary-full" style="background:var(--green);" id="btnFreeTable" onclick="freeCurrentDetailTable()">
         Incassa (Segna Pagato) e Libera Tavolo
@@ -2713,7 +2721,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v33";
+    const APP_VER = "v34";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -4014,6 +4022,7 @@
       }
 
       renderReservations();
+      setPayMethod(payMethod);
       const list = document.getElementById("cameriereOrdersList");
       const toDeliverOrders = appState.orders.filter((o) => !o.deliveredByWaiter || (isTakeaway(o) && !o.paid));
 
@@ -4163,6 +4172,7 @@
 
       appState.orders.forEach((o) => {
         if (o.table === selectedDetailTable && !o.paid) {
+          recordPayment(o, orderTotal(o) - orderPaidAmount(o));
           o.paid = true;
           o.items.forEach((i) => { i.paidQty = i.qty; });
           o.paidTime = nowTime;
@@ -4220,11 +4230,38 @@
     }
 
 
+
+    let payMethod = localStorage.getItem("payMethod") || "cash";
+    function setPayMethod(m) {
+      payMethod = m;
+      localStorage.setItem("payMethod", m);
+      document.querySelectorAll(".pay-method-btn").forEach((b) => {
+        const on = b.dataset.method === m;
+        b.style.background = on ? "var(--green)" : "transparent";
+        b.style.color = on ? "#0b0e14" : "inherit";
+        b.style.borderColor = on ? "var(--green)" : "var(--card-border)";
+      });
+    }
+    function recordPayment(ord, amount) {
+      if (!amount) return;
+      if (payMethod === "card") ord.payCard = Math.round(((ord.payCard || 0) + amount) * 100) / 100;
+      else ord.payCash = Math.round(((ord.payCash || 0) + amount) * 100) / 100;
+      if (ord.payCard < 0) ord.payCard = 0;
+      if (ord.payCash < 0) ord.payCash = 0;
+    }
+    function orderTotal(o) { return o.items.reduce((s,i)=>s+i.qty*i.price,0); }
+    function orderPaidAmount(o) {
+      const rec = (o.payCash || 0) + (o.payCard || 0);
+      if (rec > 0) return Math.min(rec, orderTotal(o));
+      return o.paid ? orderTotal(o) : 0;
+    }
+
     function payOneItem(orderId, itemIdx, delta) {
       const ord = appState.orders.find((o) => o.id === orderId);
       if (!ord || !ord.items[itemIdx]) return;
       const it = ord.items[itemIdx];
       it.paidQty = Math.min(it.qty, Math.max(0, (it.paidQty || 0) + delta));
+      recordPayment(ord, delta * it.price);
       const orderDone = ord.items.every((i) => (i.paidQty || 0) >= i.qty);
       if (orderDone && !ord.paid) {
         ord.paid = true;
@@ -4300,6 +4337,8 @@
     function toggleOrderPaidStatus(orderId) {
       const ord = appState.orders.find((o) => o.id === orderId);
       if (!ord) return;
+      if (!ord.paid) recordPayment(ord, orderTotal(ord) - orderPaidAmount(ord));
+      else { ord.payCash = 0; ord.payCard = 0; ord.items.forEach((i)=>{ i.paidQty = 0; }); }
       ord.paid = !ord.paid;
       ord.paidTime = ord.paid
         ? new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })
@@ -4369,14 +4408,18 @@
       const todayOrders = appState.orders.filter(isToday);
       const paid = todayOrders.filter((o)=>o.paid);
       const unpaidAll = appState.orders.filter((o)=>!o.paid);
+      const paidAmt = (arr) => arr.reduce((s,o)=>s+orderPaidAmount(o),0);
+      const cashTotal = todayOrders.reduce((s,o)=>s+((o.payCash||0) + (o.paid && !(o.payCash||o.payCard) ? orderTotal(o) : 0)),0);
+      const cardTotal = todayOrders.reduce((s,o)=>s+(o.payCard||0),0);
       return {
         today: today,
-        tablesTotal: sum(paid.filter((o)=>!isTakeaway(o))),
-        takeawayTotal: sum(paid.filter((o)=>isTakeaway(o))),
-        total: sum(paid),
+        cashTotal: cashTotal, cardTotal: cardTotal,
+        tablesTotal: paidAmt(todayOrders.filter((o)=>!isTakeaway(o))),
+        takeawayTotal: paidAmt(todayOrders.filter((o)=>isTakeaway(o))),
+        total: paidAmt(todayOrders),
         paidCount: paid.length,
-        avg: paid.length ? sum(paid)/paid.length : 0,
-        unpaidTotal: sum(unpaidAll),
+        avg: paid.length ? paidAmt(todayOrders)/paid.length : 0,
+        unpaidTotal: unpaidAll.reduce((s,o)=>s+orderTotal(o)-orderPaidAmount(o),0),
         unpaidCount: unpaidAll.length
       };
     }
@@ -4384,16 +4427,18 @@
       const el = document.getElementById("dayStats"); if (!el) return;
       const s = dayStatsCalc();
       el.innerHTML = `Incassato oggi: <strong>${eur(s.total)}</strong> (tavoli ${eur(s.tablesTotal)} • asporto ${eur(s.takeawayTotal)})<br>` +
+        `💵 Contanti <strong>${eur(s.cashTotal)}</strong> • 💳 Carta <strong>${eur(s.cardTotal)}</strong><br>` +
         `Ordini pagati: <strong>${s.paidCount}</strong> • scontrino medio <strong>${eur(s.avg)}</strong><br>` +
         (s.unpaidCount ? `⚠️ Ancora da pagare: <strong>${eur(s.unpaidTotal)}</strong> (${s.unpaidCount} ordini)` : `✅ Nessun ordine da pagare`);
       const hist = document.getElementById("closuresHistory");
       const last = (appState.closures||[]).slice(0,5);
-      hist.innerHTML = last.length ? "<strong>Ultime chiusure:</strong><br>" + last.map((c)=>`${escHtml(c.date)} • ${eur(c.total||0)} • ${c.ordersCount||0} ordini`).join("<br>") : "";
+      hist.innerHTML = last.length ? "<strong>Ultime chiusure:</strong><br>" + last.map((c)=>`${escHtml(c.date)} • ${eur(c.total||0)}${(c.cashTotal||c.cardTotal) ? ` (💵 ${eur(c.cashTotal||0)} 💳 ${eur(c.cardTotal||0)})` : ""} • ${c.ordersCount||0} ordini`).join("<br>") : "";
     }
     function openCloseDayModal() {
       const s = dayStatsCalc();
       document.getElementById("closeDaySummary").innerHTML =
         `Incassato oggi: <strong>${eur(s.total)}</strong><br>Tavoli ${eur(s.tablesTotal)} • Asporto ${eur(s.takeawayTotal)}<br>` +
+        `💵 Contanti <strong>${eur(s.cashTotal)}</strong> • 💳 Carta <strong>${eur(s.cardTotal)}</strong><br>` +
         `Ordini pagati: ${s.paidCount} • scontrino medio ${eur(s.avg)}<br>` +
         (s.unpaidCount ? `⚠️ Da pagare rimasti: <strong>${eur(s.unpaidTotal)}</strong> (${s.unpaidCount})` : `✅ Nessun da pagare rimasto`);
       document.getElementById("closeDayModal").classList.add("open");
@@ -4406,6 +4451,7 @@
         total: Math.round(s.total*100)/100, tablesTotal: Math.round(s.tablesTotal*100)/100,
         takeawayTotal: Math.round(s.takeawayTotal*100)/100, ordersCount: s.paidCount,
         avg: Math.round(s.avg*100)/100,
+        cashTotal: Math.round(s.cashTotal*100)/100, cardTotal: Math.round(s.cardTotal*100)/100,
         unpaidDeletedTotal: deleteUnpaidToo ? Math.round(s.unpaidTotal*100)/100 : 0,
         closedBy: getWho("cameriere")
       };
@@ -4434,7 +4480,7 @@
     }
     function exportDayCsv() {
       const s = dayStatsCalc();
-      const rows = [["ora","tipo","tavolo_o_nome","prodotti","totale","pagato","note"]];
+      const rows = [["ora","tipo","tavolo_o_nome","prodotti","totale","pagato","contanti","carta","note"]];
       appState.orders.forEach((o)=>{
         const d = new Date(o.createdAt||0);
         const ds = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
@@ -4442,7 +4488,7 @@
         rows.push([o.time||"", isTakeaway(o)?"asporto":"tavolo", isTakeaway(o)?(o.customerName||""):o.table,
           o.items.map((i)=>i.qty+"x "+i.name).join("; "),
           o.items.reduce((a,i)=>a+i.qty*i.price,0).toFixed(2).replace(".",","),
-          o.paid?"si":"no", o.note||""]);
+          o.paid?"si":"no", (o.payCash||0).toFixed(2).replace(".",","), (o.payCard||0).toFixed(2).replace(".",","), o.note||""]);
       });
       const csv = rows.map((r)=>r.map((c)=>'"'+String(c).replace(/"/g,'""')+'"').join(";")).join("\n");
       const a = document.createElement("a");
