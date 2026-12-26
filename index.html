@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v36</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v37</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v36)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v37)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2733,7 +2733,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v36";
+    const APP_VER = "v37";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -4197,6 +4197,27 @@
           <span>Totale da incassare</span>
           <span style="color:var(--accent);">${total.toFixed(2).replace(".", ",")} €</span>
         </div>`;
+        if (total > 0) {
+          const ss = (splitSession && splitSession.table === selectedDetailTable) ? splitSession : null;
+          const people = ss ? ss.people : splitPeoplePref;
+          const quota = ss ? ss.quota : Math.round(total / people * 100) / 100;
+          const paidN = ss ? ss.paid.length : 0;
+          html += `<div style="margin-top:14px; padding:12px; border:1px dashed var(--card-border); border-radius:12px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong>👥 Dividi in</strong>
+              <button onclick="splitChangePeople(-1)" style="width:34px; height:34px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">−</button>
+              <strong>${people} persone</strong>
+              <button onclick="splitChangePeople(1)" style="width:34px; height:34px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">+</button>
+              <span>= <strong style="color:var(--accent); font-size:1.15rem;">${quota.toFixed(2).replace(".", ",")} €</strong> a testa</span>
+            </div>
+            ${paidN ? `<div style="margin-top:6px; color:var(--green); font-weight:800;">✓ Quote pagate: ${paidN}/${people}</div>` : ""}
+            <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+              <button onclick="incassaQuota(${total})" style="flex:1; min-width:160px; padding:12px; border-radius:10px; border:none; background:var(--green); color:#0b0e14; font-weight:900; cursor:pointer;">💶 Incassa 1 quota</button>
+              ${paidN ? `<button onclick="undoQuota()" style="padding:12px; border-radius:10px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">↩️ Annulla quota</button>
+              <button onclick="splitCancel()" style="padding:12px; border-radius:10px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">Chiudi divisione</button>` : ""}
+            </div>
+          </div>`;
+        }
         body.innerHTML = html;
         btnFree.style.display = "block";
         btnMove.style.display = unpaidTableOrders.length ? "block" : "none";
@@ -4339,6 +4360,82 @@
       syncSingleOrderToCloud(ord);
       openTableDetail(t);
       showToast(`💶 Coperto incassato: ${ord.coverAmount.toFixed(2).replace(".", ",")} €`);
+    }
+
+
+    let splitPeoplePref = 2;
+    let splitSession = null;
+    function splitChangePeople(delta) {
+      if (splitSession && splitSession.table === selectedDetailTable && splitSession.paid.length) { showToast("Quote già incassate: annulla prima la divisione"); return; }
+      splitSession = null;
+      splitPeoplePref = Math.min(30, Math.max(2, splitPeoplePref + delta));
+      openTableDetail(selectedDetailTable);
+    }
+    function splitCancel() { splitSession = null; openTableDetail(selectedDetailTable); }
+    function allocatePayment(t, amount) {
+      const chunks = [];
+      let left = Math.round(amount * 100) / 100;
+      const orders = tableUnpaidOrders(t).sort((a,b)=>a.createdAt-b.createdAt);
+      for (const ord of orders) {
+        if (left <= 0) break;
+        const resid = Math.round((orderTotal(ord) - orderPaidAmount(ord)) * 100) / 100;
+        if (resid <= 0) continue;
+        const chunk = Math.min(resid, left);
+        recordPayment(ord, chunk);
+        chunks.push({ orderId: ord.id, amount: chunk, method: payMethod });
+        left = Math.round((left - chunk) * 100) / 100;
+        if (orderTotal(ord) - orderPaidAmount(ord) <= 0.005) {
+          ord.paid = true;
+          ord.paidTime = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+          ord.deliveredByWaiter = true;
+          ord.coverPaid = true;
+          ord.items.forEach((i) => { i.paidQty = i.qty; });
+        }
+        syncSingleOrderToCloud(ord);
+      }
+      return chunks;
+    }
+    function incassaQuota(total) {
+      const t = selectedDetailTable;
+      if (!splitSession || splitSession.table !== t) {
+        splitSession = { table: t, people: splitPeoplePref, base: total, quota: Math.round(total / splitPeoplePref * 100) / 100, paid: [] };
+      }
+      const s = splitSession;
+      const isLast = s.paid.length >= s.people - 1;
+      const amount = isLast ? total : Math.min(s.quota, total);
+      if (amount <= 0) return;
+      const chunks = allocatePayment(t, amount);
+      s.paid.push({ amount: amount, chunks: chunks });
+      const stillOpen = appState.orders.some((o) => !isTakeaway(o) && o.table === t && !o.paid);
+      if (!stillOpen) {
+        splitSession = null;
+        syncTableOccupancyToCloud(t, false);
+        closeTableDetailModal();
+        showToast(`Tavolo ${t} tutto incassato e liberato!`);
+      } else {
+        openTableDetail(t);
+        showToast(`💶 Quota ${s.paid.length}/${s.people} incassata: ${amount.toFixed(2).replace(".", ",")} €`);
+      }
+      renderAllViews();
+    }
+    function undoQuota() {
+      const s = splitSession;
+      if (!s || !s.paid.length) return;
+      const last = s.paid.pop();
+      const savedMethod = payMethod;
+      last.chunks.forEach((c) => {
+        const ord = appState.orders.find((o) => o.id === c.orderId);
+        if (!ord) return;
+        payMethod = c.method;
+        recordPayment(ord, -c.amount);
+        if (ord.paid) { ord.paid = false; ord.paidTime = null; }
+        syncSingleOrderToCloud(ord);
+      });
+      payMethod = savedMethod;
+      if (!s.paid.length) splitSession = null;
+      openTableDetail(s.table);
+      renderAllViews();
+      showToast("↩️ Ultima quota annullata");
     }
 
     function payOneItem(orderId, itemIdx, delta) {
