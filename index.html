@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v35b</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v36</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v35b)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v36)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1466,6 +1466,7 @@
         <button onclick="exportDayCsv()" style="flex:1; min-width:180px; padding:12px; border-radius:12px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">⬇️ Esporta ordini oggi (CSV)</button>
       </div>
       <div id="closuresHistory" style="margin-top:10px; color:var(--text-muted); font-size:0.92rem; line-height:1.6;"></div>
+      <div id="productStats" style="margin-top:14px; line-height:1.5;"></div>
     </div>
 
     <div class="filter-pills">
@@ -2732,7 +2733,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v35b";
+    const APP_VER = "v36";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -4507,6 +4508,46 @@
         unpaidCount: unpaidAll.length
       };
     }
+
+    function renderProductStats() {
+      const el = document.getElementById("productStats"); if (!el) return;
+      const today = todayStr();
+      const isToday = (o) => { const d = new Date(o.createdAt || 0); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0") === today; };
+      const map = {};
+      const deptMap = {};
+      appState.orders.filter(isToday).forEach((o) => {
+        o.items.forEach((i) => {
+          const k = i.name;
+          if (!map[k]) map[k] = { name: i.name, dept: i.dept, qty: 0, rev: 0 };
+          map[k].qty += i.qty;
+          map[k].rev += i.qty * i.price;
+          const dn = deptName(i.dept);
+          if (!deptMap[dn]) deptMap[dn] = { qty: 0, rev: 0 };
+          deptMap[dn].qty += i.qty;
+          deptMap[dn].rev += i.qty * i.price;
+        });
+      });
+      const rows = Object.values(map).sort((a,b) => b.qty - a.qty || b.rev - a.rev);
+      if (!rows.length) { el.innerHTML = "<strong>📊 Prodotti di oggi:</strong><br>Nessun prodotto ordinato oggi."; return; }
+      const maxQty = rows[0].qty;
+      const medals = ["🥇","🥈","🥉"];
+      let html = "<strong>📊 Prodotti di oggi</strong> (ordinati, pagati e non)<br>";
+      html += Object.entries(deptMap).map(([dn,v]) => `${escHtml(dn)}: <strong>${v.qty} pz • ${eur(v.rev)}</strong>`).join(" &nbsp;•&nbsp; ") + "<br>";
+      html += rows.slice(0, 15).map((r, idx) => `
+        <div style="margin-top:6px;">
+          <div style="display:flex; justify-content:space-between; gap:8px;">
+            <span>${medals[idx] || (idx+1) + "."} ${escHtml(r.name)} <span style="color:var(--text-muted);">(${escHtml(deptName(r.dept))})</span></span>
+            <span><strong>${r.qty}×</strong> • ${eur(r.rev)}</span>
+          </div>
+          <div style="height:6px; border-radius:99px; background:var(--card-border); overflow:hidden;"><div style="height:100%; width:${Math.max(4, Math.round(r.qty / maxQty * 100))}%; background:var(--green);"></div></div>
+        </div>`).join("");
+      if (rows.length > 15) html += `<div style="margin-top:6px; color:var(--text-muted);">…e altri ${rows.length - 15} prodotti</div>`;
+      const soldNames = new Set(rows.map((r) => r.name));
+      const never = (appState.products || []).filter((p) => !soldNames.has(p.name)).map((p) => p.name);
+      if (never.length) html += `<div style="margin-top:10px; color:var(--text-muted);">🚫 Mai ordinati oggi (${never.length}): ${never.slice(0,20).map(escHtml).join(", ")}${never.length > 20 ? "…" : ""}</div>`;
+      el.innerHTML = html;
+    }
+
     function renderDayStats() {
       const el = document.getElementById("dayStats"); if (!el) return;
       const s = dayStatsCalc();
@@ -4517,6 +4558,7 @@
       const hist = document.getElementById("closuresHistory");
       const last = (appState.closures||[]).slice(0,5);
       hist.innerHTML = last.length ? "<strong>Ultime chiusure:</strong><br>" + last.map((c)=>`${escHtml(c.date)} • ${eur(c.total||0)}${(c.cashTotal||c.cardTotal) ? ` (💵 ${eur(c.cashTotal||0)} 💳 ${eur(c.cardTotal||0)})` : ""} • ${c.ordersCount||0} ordini`).join("<br>") : "";
+      renderProductStats();
     }
     function openCloseDayModal() {
       const s = dayStatsCalc();
