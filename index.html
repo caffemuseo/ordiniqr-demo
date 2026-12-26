@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v38b</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v39</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1284,7 +1284,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v38b)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v39)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1633,12 +1633,12 @@
     // =========================================================================
     // STATO APPLICAZIONE (INIZIALIZZATO PER PRIMO)
     // =========================================================================
-    // ---- VERSIONE UFFICIALE CAFFE' MUSEO (PRODUZIONE) ----
-    const DEMO_ENABLED = false;
-    const DEMO_CONTACT = "";
-    const demoCode = "";
-    const ROOT = "caffemuseo_live";
-    const LOCAL_KEY = "caffe_museo_qr_v7";
+    // ---- VERSIONE DEMO (progetto Firebase caffemuseo-demo) ----
+    const DEMO_ENABLED = true;
+    const DEMO_CONTACT = "Contatta Caffe Museo per attivare la demo.";
+    const demoCode = (new URLSearchParams(location.search).get("demo") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
+    const ROOT = "demos/" + demoCode;
+    const LOCAL_KEY = "caffe_museo_demo_" + demoCode;
 
     const DEFAULT_STATE = {
       password: "1234",
@@ -1843,13 +1843,14 @@
       ["tiramisù","Tiramisu"],["torta","Cake"],["gelato","Ice cream"],["macedonia","Fruit salad"],["yogurt","Yogurt"],
       ["piccola","Small"],["piccolo","Small"],["media","Medium"],["medio","Medium"],["grande","Large"],["caldo","Hot"],["calda","Hot"],["freddo","Cold"],["fredda","Cold"],
       ["alla griglia","Grilled"],["al forno","Baked"],["fritto","Fried"],["fritta","Fried"],["fritte","Fried"],["fritti","Fried"],
+      ["acqua","Water"],["caffè","Coffee"],["latte","Milk"],["pane","Bread"],["burro","Butter"],["marmellata","Jam"],["miele","Honey"],["zucchero","Sugar"],["sale","Salt"],["pepe","Pepper"],["olio","Oil"],["aceto","Vinegar"],["salsa","Sauce"],["maionese","Mayonnaise"],["ketchup","Ketchup"],["senape","Mustard"],["frutta","Fruit"],["verdura","Vegetables"],["carne","Meat"],["vitello","Veal"],["agnello","Lamb"],["tacchino","Turkey"],["formaggi","Cheeses"],["salumi","Cold cuts"],["antipasto","Starter"],["contorno","Side dish"],["dolce","Dessert"],["bevanda","Drink"],["bibita","Soft drink"],["aperitivo","Aperitif"],["digestivo","Digestive"],["amaro","Amaro"],["grappa","Grappa"],["limoncello","Limoncello"],["spritz","Spritz"],["negroni","Negroni"],["mojito","Mojito"],
       ["con","with"],["senza","without"],["e","and"],["alla","with"],["al","with"],["di","of"],["della","of"],["del","of"]
     ];
     function autoTranslateName(name) {
       let out = " " + name + " ";
       FOOD_EN.forEach(([it, en]) => {
-        const re = new RegExp("(^|[^A-Za-zÀ-ÿ])(" + it.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![A-Za-zÀ-ÿ])", "gi");
-        out = out.replace(re, "$1" + en);
+        const re = new RegExp("(?<![A-Za-zÀ-ÿ])" + it.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![A-Za-zÀ-ÿ])", "gi");
+        out = out.replace(re, en);
       });
       out = out.trim().replace(/\s+/g, " ");
       return out.charAt(0).toUpperCase() + out.slice(1);
@@ -1910,13 +1911,13 @@
     // CONFIGURAZIONE FIREBASE + DOPPIO CANALE (REALTIME SDK + REST FALLBACK)
     // =========================================================================
     const firebaseConfig = {
-      apiKey: "AIzaSyAqSR5Gt3-CgoECG8s3zM-_QE_43Xy4ycg",
-      authDomain: "ordiniqr-4a217.firebaseapp.com",
-      databaseURL: "https://ordiniqr-4a217-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "ordiniqr-4a217",
-      storageBucket: "ordiniqr-4a217.firebasestorage.app",
-      messagingSenderId: "40225881624",
-      appId: "1:40225881624:web:5d7cd2330d567be7cd8d6d"
+      apiKey: "AIzaSyADsI3tfUcCX8k-Klh6GEXTTPyxN2ttxns",
+      authDomain: "caffemuseo-demo.firebaseapp.com",
+      databaseURL: "https://caffemuseo-demo-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "caffemuseo-demo",
+      storageBucket: "caffemuseo-demo.firebasestorage.app",
+      messagingSenderId: "74448366761",
+      appId: "1:74448366761:web:3f60e8e4762f341e678db8"
     };
 
     // Account creati in Firebase > Authentication (Email/Password)
@@ -2822,7 +2823,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v38b";
+    const APP_VER = "v39";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3486,6 +3487,16 @@
       return parts.length ? `<span class="ticket-meta" style="display:block;">✅ ${escHtml(parts.join(" • "))}</span>` : "";
     }
 
+
+    function orderPriceWarning(ord) {
+      if (ord.source !== "cliente") return "";
+      const bad = (ord.items || []).some((i) => {
+        const p = (appState.products || []).find((x) => x.name === i.name);
+        return !p || Math.abs(p.price - i.price) > 0.005;
+      });
+      return bad ? ` • <strong style="color:#e5483a;">⚠️ PREZZO NON DA MENÙ, CONTROLLA</strong>` : "";
+    }
+
     function orderTag(ord) {
       if (isTakeaway(ord)) {
         let t = ord.phone ? ` • 📞 ${escHtml(ord.phone)}` : "";
@@ -3506,6 +3517,7 @@
       if (ord.source === "cameriere") {
         out += ` • 👤 ${escHtml(ord.takenBy || "cameriere")}`;
       }
+      out += orderPriceWarning(ord);
       return out;
     }
 
@@ -4252,7 +4264,7 @@
           const ordDiscAmt = Math.round(ordTotal * ordDisc) / 100;
           discTotalAll += ordDiscAmt;
           const ordCover = (ord.coverAmount || 0) - (ord.coverPaid ? (ord.coverAmount || 0) : 0);
-          const who = ord.customerName ? ` • 🙋 ${escHtml(ord.customerName)}` : "";
+          const who = (ord.customerName ? ` • 🙋 ${escHtml(ord.customerName)}` : "") + orderPriceWarning(ord);
           html += `<div style="margin-top:${idx ? 14 : 0}px; padding:6px 0; font-weight:800; color:var(--accent); border-bottom:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center;"><span>Ordine ${idx + 1} • ${ord.time}${who}</span><span><button onclick="printOrderTicket('${ord.id}')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer; margin-right:6px;">🖨️ Comanda</button><button onclick="cancelOrder('${ord.id}')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--red,#e5483a); background:transparent; color:var(--red,#e5483a); font-weight:800; cursor:pointer;">🗑️ Annulla</button></span></div>` + noteHTML(ord) + rows;
           if (sortedOrders.length > 1 || ordDisc > 0 || ordCover > 0) {
             html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-weight:800;"><span>Totale ordine ${idx + 1}</span><span>${ordTotal.toFixed(2).replace(".", ",")} €</span></div>`;
