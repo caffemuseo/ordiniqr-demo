@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v40</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v41</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1284,7 +1284,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v40)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v41)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2023,8 +2023,9 @@
       const d = Math.floor(left / 86400000);
       const h = Math.floor((left % 86400000) / 3600000);
       const m = Math.floor((left % 3600000) / 60000);
+      const s = Math.floor((left % 60000) / 1000);
       banner.style.display = "block";
-      banner.textContent = `🧪 VERSIONE DEMO${licenseState.name ? " • " + licenseState.name : ""} • scade tra ${d}g ${h}h ${m}m • max ${licenseState.maxTables} tavoli`;
+      banner.textContent = `🧪 VERSIONE DEMO${licenseState.name ? " • " + licenseState.name : ""} • scade tra ${d}g ${h}h ${m}m ${s}s • max ${licenseState.maxTables} tavoli`;
     }
 
     function normalizeOrders(rawOrders) {
@@ -2307,7 +2308,7 @@
           updateDemoUI();
           renderAllViews();
         }, handleFirebaseError);
-        setInterval(updateDemoUI, 30000);
+        setInterval(updateDemoUI, 1000);
       }
 
       const cloudRoot = {};
@@ -2830,7 +2831,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v40";
+    const APP_VER = "v41";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
