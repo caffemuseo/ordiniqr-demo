@@ -51,7 +51,7 @@ function now(){return Date.now()+offset;}
 function site(){try{return localStorage.getItem("demo_site")||DEFAULT_SITE;}catch(e){return DEFAULT_SITE;}}
 function rnd(chars,n){const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,(x)=>chars[x%chars.length]).join("");}
 function slug(v){return v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"").slice(0,16);}
-function left(ms){const l=ms-now();if(l<=0)return null;const d=Math.floor(l/864e5),h=Math.floor(l%864e5/36e5),m=Math.floor(l%36e5/6e4);return d+"g "+h+"h "+m+"m";}
+function left(ms){const l=ms-now();if(l<=0)return null;const d=Math.floor(l/864e5),h=Math.floor(l%864e5/36e5),m=Math.floor(l%36e5/6e4),s=Math.floor(l%6e4/1e3);return d+"g "+h+"h "+m+"m "+s+"s";}
 
 firebase.auth().onAuthStateChanged((u)=>{
   user=u&&u.email===ADMIN_EMAIL?u:null;
@@ -104,12 +104,12 @@ function render(){
   h+='<h2>Demo attive</h2>';
   if(!keys.length)h+='<p class="mut">Nessuna demo.</p>';
   keys.forEach((k)=>{const l=licenses[k],rest=left(l.expiresAt||0);
-    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost(\''+k+'\')">🔒 Blocca dominio</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
+    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'" data-exp="'+(l.expiresAt||0)+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost(\''+k+'\')">🔒 Blocca dominio</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
   h+='<h2>Indirizzo della pagina demo</h2><div class="card"><input id="site" value="'+esc(site())+'"><button onclick="setSite()">Salva</button><p class="mut">E\' l\'indirizzo a cui viene aggiunto ?demo=codice.</p></div><button class="bad" onclick="firebase.auth().signOut()">Esci</button>';
   a.innerHTML=h;
 }
 render();
-setInterval(()=>{if(user)render();},60000);
+setInterval(()=>{if(!user)return;document.querySelectorAll('[data-exp]').forEach((el)=>{const r=left(Number(el.dataset.exp)||0);const txt=r?'Attiva: '+r:'Scaduta';if(el.textContent!==txt)el.textContent=txt;el.className='pill '+(r?'live':'dead');});},1000);
 </script>
 </body>
 </html>
