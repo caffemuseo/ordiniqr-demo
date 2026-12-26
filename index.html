@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v38</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v38b</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1284,7 +1284,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v38)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v38b)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1372,6 +1372,7 @@
         </div>
         <select id="newProdDept" class="input-dark"></select>
         <input type="text" id="newProdName" class="input-dark form-full" placeholder="Nome prodotto (es. Espresso)" />
+        <input type="text" id="newProdNameEn" class="input-dark form-full" placeholder="🇬🇧 Nome in inglese (facoltativo, se vuoto traduce da solo)" />
         <input type="number" step="0.10" id="newProdPrice" class="input-dark form-full" placeholder="Prezzo € (es. 1.20)" />
       </div>
       <button class="btn-primary-full" onclick="addNewProduct()">+ Aggiungi Prodotto</button>
@@ -1498,6 +1499,8 @@
       <h2 style="margin-bottom:8px;">✏️ Modifica prodotto</h2>
       <label style="font-size:0.85rem; font-weight:800;">Nome</label>
       <input id="editProdName" class="input-dark" style="margin:6px 0 12px;" />
+      <label style="font-weight:800;">🇬🇧 Nome in inglese (facoltativo)</label>
+      <input id="editProdNameEn" class="input-dark" style="margin:6px 0 12px;" placeholder="Se vuoto traduce da solo" />
       <label style="font-size:0.85rem; font-weight:800;">Prezzo (€)</label>
       <input id="editProdPrice" class="input-dark" inputmode="decimal" style="margin:6px 0 12px;" />
       <label style="font-size:0.85rem; font-weight:800;">Categoria</label>
@@ -1630,12 +1633,12 @@
     // =========================================================================
     // STATO APPLICAZIONE (INIZIALIZZATO PER PRIMO)
     // =========================================================================
-    // ---- VERSIONE DEMO (progetto Firebase caffemuseo-demo) ----
-    const DEMO_ENABLED = true;
-    const DEMO_CONTACT = "Contatta Caffe Museo per attivare la demo.";
-    const demoCode = (new URLSearchParams(location.search).get("demo") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
-    const ROOT = "demos/" + demoCode;
-    const LOCAL_KEY = "caffe_museo_demo_" + demoCode;
+    // ---- VERSIONE UFFICIALE CAFFE' MUSEO (PRODUZIONE) ----
+    const DEMO_ENABLED = false;
+    const DEMO_CONTACT = "";
+    const demoCode = "";
+    const ROOT = "caffemuseo_live";
+    const LOCAL_KEY = "caffe_museo_qr_v7";
 
     const DEFAULT_STATE = {
       password: "1234",
@@ -1821,6 +1824,41 @@
         dup:"You just sent the same order. Send it again?" }
     };
     const CAT_EN = { "Caffetteria":"Coffee", "Bevande":"Drinks", "Bibite":"Soft drinks", "Vini":"Wines", "Birre":"Beers", "Cucina":"Kitchen", "Primi":"Pasta & first courses", "Secondi":"Main courses", "Contorni":"Sides", "Dolci":"Desserts", "Panini":"Sandwiches", "Pizza":"Pizza", "Antipasti":"Starters", "Insalate":"Salads", "Colazione":"Breakfast", "Aperitivi":"Aperitifs", "Cocktail":"Cocktails", "Alcolici":"Spirits", "Gelati":"Ice cream", "Snack":"Snacks" };
+
+    const FOOD_EN = [
+      ["acqua naturale","Still water"],["acqua gassata","Sparkling water"],["acqua frizzante","Sparkling water"],["acqua minerale","Mineral water"],
+      ["prosciutto cotto","Cooked ham"],["prosciutto crudo","Parma ham"],["prosciutto e formaggio","Ham and cheese"],["prosciutto","Ham"],
+      ["formaggio","Cheese"],["mozzarella di bufala","Buffalo mozzarella"],["pomodoro","Tomato"],["pomodori","Tomatoes"],
+      ["caffè latte","Caffè latte"],["latte macchiato","Latte macchiato"],["cappuccino","Cappuccino"],["espresso","Espresso"],
+      ["cornetto vuoto","Plain croissant"],["cornetto alla crema","Custard croissant"],["cornetto al cioccolato","Chocolate croissant"],["cornetto alla marmellata","Jam croissant"],["cornetto","Croissant"],
+      ["brioche","Brioche"],["focaccia","Focaccia"],["panino","Sandwich"],["tramezzino","Tramezzino sandwich"],["piadina","Piadina flatbread"],
+      ["insalata mista","Mixed salad"],["insalata","Salad"],["patatine fritte","French fries"],["patatine","Crisps"],["patate","Potatoes"],
+      ["spaghetti al pomodoro","Spaghetti with tomato sauce"],["pasta al pomodoro","Pasta with tomato sauce"],["ragù","Meat sauce"],["carbonara","Carbonara"],
+      ["pollo","Chicken"],["manzo","Beef"],["maiale","Pork"],["pesce","Fish"],["tonno","Tuna"],["salmone","Salmon"],["gamberi","Prawns"],
+      ["uova","Eggs"],["uovo","Egg"],["bacon","Bacon"],["wurstel","Frankfurter sausage"],["salame","Salami"],["bresaola","Bresaola"],
+      ["funghi","Mushrooms"],["olive","Olives"],["cipolla","Onion"],["rucola","Rocket"],["lattuga","Lettuce"],["carote","Carrots"],["verdure","Vegetables"],
+      ["succo di frutta","Fruit juice"],["spremuta d'arancia","Fresh orange juice"],["spremuta","Fresh juice"],["arancia","Orange"],["limone","Lemon"],["fragola","Strawberry"],["mela","Apple"],["pera","Pear"],["pesca","Peach"],["ananas","Pineapple"],["menta","Mint"],
+      ["vino rosso","Red wine"],["vino bianco","White wine"],["vino","Wine"],["birra alla spina","Draught beer"],["birra","Beer"],["prosecco","Prosecco"],
+      ["coca cola","Coca-Cola"],["cola","Cola"],["aranciata","Orange soda"],["limonata","Lemonade"],["tè freddo","Iced tea"],["tè","Tea"],["cioccolata calda","Hot chocolate"],["cioccolato","Chocolate"],
+      ["tiramisù","Tiramisu"],["torta","Cake"],["gelato","Ice cream"],["macedonia","Fruit salad"],["yogurt","Yogurt"],
+      ["piccola","Small"],["piccolo","Small"],["media","Medium"],["medio","Medium"],["grande","Large"],["caldo","Hot"],["calda","Hot"],["freddo","Cold"],["fredda","Cold"],
+      ["alla griglia","Grilled"],["al forno","Baked"],["fritto","Fried"],["fritta","Fried"],["fritte","Fried"],["fritti","Fried"],
+      ["con","with"],["senza","without"],["e","and"],["alla","with"],["al","with"],["di","of"],["della","of"],["del","of"]
+    ];
+    function autoTranslateName(name) {
+      let out = " " + name + " ";
+      FOOD_EN.forEach(([it, en]) => {
+        const re = new RegExp("(^|[^A-Za-zÀ-ÿ])(" + it.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![A-Za-zÀ-ÿ])", "gi");
+        out = out.replace(re, "$1" + en);
+      });
+      out = out.trim().replace(/\s+/g, " ");
+      return out.charAt(0).toUpperCase() + out.slice(1);
+    }
+    function prodDisplayName(prod) {
+      if (effLang() !== "en") return prod.name;
+      if (prod.nameEn && prod.nameEn.trim()) return prod.nameEn.trim();
+      return autoTranslateName(prod.name);
+    }
     function effLang() {
       if (!clientLang) clientLang = (isClientQrSession && !(navigator.language || "it").toLowerCase().startsWith("it")) ? "en" : "it";
       return clientLang;
@@ -1872,13 +1910,13 @@
     // CONFIGURAZIONE FIREBASE + DOPPIO CANALE (REALTIME SDK + REST FALLBACK)
     // =========================================================================
     const firebaseConfig = {
-      apiKey: "AIzaSyADsI3tfUcCX8k-Klh6GEXTTPyxN2ttxns",
-      authDomain: "caffemuseo-demo.firebaseapp.com",
-      databaseURL: "https://caffemuseo-demo-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "caffemuseo-demo",
-      storageBucket: "caffemuseo-demo.firebasestorage.app",
-      messagingSenderId: "74448366761",
-      appId: "1:74448366761:web:3f60e8e4762f341e678db8"
+      apiKey: "AIzaSyAqSR5Gt3-CgoECG8s3zM-_QE_43Xy4ycg",
+      authDomain: "ordiniqr-4a217.firebaseapp.com",
+      databaseURL: "https://ordiniqr-4a217-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "ordiniqr-4a217",
+      storageBucket: "ordiniqr-4a217.firebasestorage.app",
+      messagingSenderId: "40225881624",
+      appId: "1:40225881624:web:5d7cd2330d567be7cd8d6d"
     };
 
     // Account creati in Firebase > Authentication (Email/Password)
@@ -2784,7 +2822,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v38";
+    const APP_VER = "v38b";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3054,7 +3092,7 @@
             if (soldOut) card.style.opacity = "0.45";
             card.innerHTML = `
               <div class="prod-details">
-                <div class="prod-title">${escHtml(prod.name)}${soldOut ? ' <span style="background:#e5483a; color:#fff; font-size:0.72rem; font-weight:900; padding:2px 8px; border-radius:999px; vertical-align:middle;">${tr("soldOut")}</span>' : ""}</div>
+                <div class="prod-title">${escHtml(prodDisplayName(prod))}${soldOut ? ' <span style="background:#e5483a; color:#fff; font-size:0.72rem; font-weight:900; padding:2px 8px; border-radius:999px; vertical-align:middle;">${tr("soldOut")}</span>' : ""}</div>
                 <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €${(!isClientQrSession && (waiterOrderMode || takeawayMode)) ? ` <button onclick="toggleSoldOut('${prod.id}')" style="margin-left:8px;padding:4px 10px;border-radius:999px;border:1px solid ${soldOut ? "var(--green)" : "#e5483a"};background:transparent;color:${soldOut ? "var(--green)" : "#e5483a"};font-weight:800;font-size:0.78rem;cursor:pointer;">${soldOut ? "✅ Rimetti disponibile" : "🚫 Segna esaurito"}</button>` : ""}</div>
               </div>
               <div class="stepper-group">
@@ -3546,6 +3584,7 @@
         id: "p_" + Date.now(),
         cat,
         name,
+        nameEn: document.getElementById("newProdNameEn").value.trim(),
         price,
         dept
       };
@@ -3562,6 +3601,7 @@
       }
 
       document.getElementById("newProdName").value = "";
+      document.getElementById("newProdNameEn").value = "";
       document.getElementById("newProdPrice").value = "";
       document.getElementById("newProdCat").value = "";
       saveState();
@@ -3589,6 +3629,7 @@
       if (!prod) return;
       editingProductId = prodId;
       document.getElementById("editProdName").value = prod.name;
+      document.getElementById("editProdNameEn").value = prod.nameEn || "";
       document.getElementById("editProdPrice").value = prod.price.toFixed(2).replace(".", ",");
       renderDepartmentsAdmin();
       document.getElementById("editProdDept").value = prod.dept;
@@ -3625,6 +3666,7 @@
       if (dup && !confirm(`Nella categoria "${cat}" esiste gia un prodotto chiamato "${name}". Salvare comunque?`)) return;
       const oldCat = prod.cat || "Altro";
       prod.name = name;
+      prod.nameEn = document.getElementById("editProdNameEn").value.trim();
       prod.price = Math.round(price * 100) / 100;
       prod.dept = document.getElementById("editProdDept").value;
       if (cat !== oldCat) {
