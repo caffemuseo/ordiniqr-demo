@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v41</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v42</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1284,7 +1284,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v41)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v42)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1294,6 +1294,20 @@
         <input type="text" id="venueNameInput" class="input-dark" placeholder="Es. Caffè Museo" />
         <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="saveVenueName()">Salva</button>
       </div>
+    </div>
+
+    <div class="section-heading no-print">Sicurezza accessi</div>
+    <div class="admin-box no-print">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <input type="password" inputmode="numeric" id="curPinInput" class="input-dark" placeholder="PIN staff attuale" style="flex:1; min-width:130px;" />
+        <input type="password" inputmode="numeric" id="newPinInput" class="input-dark" placeholder="Nuovo PIN (6 cifre)" style="flex:1; min-width:130px;" />
+        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="changeStaffPin()">Cambia PIN</button>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <input type="password" id="newGestorePwdInput" class="input-dark" placeholder="Nuova password Admin (min 8)" style="flex:1; min-width:180px;" />
+        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="changeGestorePwd()">Cambia password</button>
+      </div>
+      <p style="font-size:0.8rem; opacity:0.75; margin-top:8px;">Dopo 3 tentativi errati il login si blocca a tempo crescente. L'Admin si blocca da solo dopo 15 minuti senza tocchi.</p>
     </div>
 
     <div class="section-heading no-print">Coperto a persona (0 = niente coperto)</div>
@@ -2740,12 +2754,26 @@
       container.innerHTML = dotsHtml;
     }
 
+
+    // BLOCCO 3: freno tentativi login + auto-blocco Admin
+    const LOGIN_GUARD_KEY = "login_guard_" + (demoCode || "live");
+    function loginGuardState(){ try{ return JSON.parse(localStorage.getItem(LOGIN_GUARD_KEY)||"{}"); }catch(e){ return {}; } }
+    function loginWaitSeconds(){ const g=loginGuardState(); return Math.max(0, Math.ceil(((g.until||0)-Date.now())/1000)); }
+    function loginFailed(){ const g=loginGuardState(); g.fails=(g.fails||0)+1; if(g.fails>=3){ g.until=Date.now()+Math.min(300,30*(g.fails-2))*1000; } try{localStorage.setItem(LOGIN_GUARD_KEY,JSON.stringify(g));}catch(e){} return loginWaitSeconds(); }
+    function loginSucceeded(){ try{localStorage.removeItem(LOGIN_GUARD_KEY);}catch(e){} }
+    let lastGestoreActivity = Date.now();
+    ["click","keydown","touchstart"].forEach((ev)=>document.addEventListener(ev,()=>{ if(gestoreUnlocked) lastGestoreActivity=Date.now(); },{passive:true}));
+    setInterval(()=>{ if(gestoreUnlocked && Date.now()-lastGestoreActivity>15*60000){ logoutGestore(); showToast("Admin bloccato per inattivita (15 min)"); } },30000);
+
     function submitCurrentPin() {
       if (pinUnlockInProgress || currentPinBuffer.length !== STAFF_PIN_LEN) return;
+      const waitPin = loginWaitSeconds();
+      if (waitPin > 0) { document.getElementById("pinErrorMsg").textContent = "Troppi tentativi errati. Riprova tra " + waitPin + "s."; currentPinBuffer=""; syncPinInputsUI(); return; }
       const pin = currentPinBuffer;
       pinUnlockInProgress = true;
       document.getElementById("pinErrorMsg").textContent = "Verifica PIN...";
       firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL, pin).then(() => {
+        loginSucceeded();
         markPinUnlockedLocally();
         pinUnlockInProgress = false;
         currentPinBuffer = "";
@@ -2757,7 +2785,8 @@
         showToast("Accesso Staff sbloccato!");
       }).catch((err) => {
         pinUnlockInProgress = false;
-        document.getElementById("pinErrorMsg").textContent = "PIN errato, riprova.";
+        const w = loginFailed();
+        document.getElementById("pinErrorMsg").textContent = w > 0 ? "PIN errato. Bloccato per " + w + "s." : "PIN errato, riprova.";
         setTimeout(() => {
           currentPinBuffer = "";
           syncPinInputsUI();
@@ -2831,7 +2860,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v41";
+    const APP_VER = "v42";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3336,19 +3365,58 @@
     function verifyGestorePwd() {
       const val = document.getElementById("pwdInput").value.trim();
       if (!val) return;
+      const waitG = loginWaitSeconds();
+      if (waitG > 0) { alert("Troppi tentativi errati. Riprova tra " + waitG + "s."); return; }
       firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL, val).then(() => {
+        loginSucceeded();
         gestoreUnlocked = true;
+        lastGestoreActivity = Date.now();
         sessionGestorePwd = val;
         document.getElementById("staffPinOverlay").classList.remove("open");
         closePwdModal(true);
         switchTab("gestore");
         showToast("Accesso Admin attivo!");
       }).catch((err) => {
+        loginFailed();
         const msg = (err && err.code === "auth/user-not-found")
           ? "Utente gestore non trovato in Firebase (" + GESTORE_EMAIL + ")."
           : "Password Admin errata (usa la password gestore, non il PIN staff).";
         alert(msg);
       });
+    }
+
+
+    async function ensureGestoreSession(){
+      const u=firebase.auth().currentUser;
+      if(u && u.email===GESTORE_EMAIL) return true;
+      let pwd=sessionGestorePwd;
+      if(!pwd) pwd=prompt("Password Admin attuale:")||"";
+      if(!pwd) return false;
+      try{ await firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL,pwd); sessionGestorePwd=pwd; gestoreUnlocked=true; return true; }catch(e){ alert("Password Admin errata."); return false; }
+    }
+    async function changeStaffPin(){
+      const cur=document.getElementById("curPinInput").value.trim();
+      const nw=document.getElementById("newPinInput").value.trim();
+      if(!/^\d{6}$/.test(cur)||!/^\d{6}$/.test(nw)){ alert("PIN attuale e nuovo PIN: 6 cifre ciascuno."); return; }
+      if(cur===nw){ alert("Il nuovo PIN e uguale all'attuale."); return; }
+      try{
+        const cred=await firebase.auth().signInWithEmailAndPassword(STAFF_EMAIL,cur);
+        await cred.user.updatePassword(nw);
+        document.getElementById("curPinInput").value=""; document.getElementById("newPinInput").value="";
+        await ensureGestoreSession();
+        alert("PIN staff cambiato. Comunica il nuovo PIN allo staff: i dispositivi gia sbloccati restano attivi fino alla chiusura.");
+      }catch(e){ alert("Cambio PIN non riuscito: PIN attuale errato?"); ensureGestoreSession(); }
+    }
+    async function changeGestorePwd(){
+      const nw=document.getElementById("newGestorePwdInput").value.trim();
+      if(nw.length<8){ alert("Nuova password Admin: almeno 8 caratteri."); return; }
+      if(!(await ensureGestoreSession())) return;
+      try{
+        await firebase.auth().currentUser.updatePassword(nw);
+        sessionGestorePwd=nw;
+        document.getElementById("newGestorePwdInput").value="";
+        alert("Password Admin cambiata.");
+      }catch(e){ alert("Cambio password non riuscito: esci con Blocca, rientra e riprova."); }
     }
 
     function logoutGestore() {
