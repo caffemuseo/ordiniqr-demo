@@ -1213,7 +1213,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v44</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v45</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1285,7 +1285,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v44)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v45)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1297,7 +1297,7 @@
       </div>
     </div>
 
-    <div class="section-heading no-print">Sicurezza accessi</div>
+    <div class="section-heading no-print" id="sicurezzaHeading">Sicurezza accessi</div>
     <div class="admin-box no-print">
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <input type="password" inputmode="numeric" id="curPinInput" class="input-dark" placeholder="PIN staff attuale" style="flex:1; min-width:130px;" />
@@ -2011,6 +2011,7 @@
     }
 
     function updateDemoUI() {
+      const sb=document.getElementById("sicurezzaHeading"); if(sb){ sb.style.display=demoCode?"none":""; if(sb.nextElementSibling) sb.nextElementSibling.style.display=demoCode?"none":""; }
       if (!demoCode || !licenseState.loaded) return;
       const banner = document.getElementById("demoBanner");
       const ov = document.getElementById("demoExpiredOverlay");
@@ -2862,7 +2863,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v44";
+    const APP_VER = "v45";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3396,7 +3397,7 @@
       if(!pwd) return false;
       try{ await firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL,pwd); sessionGestorePwd=pwd; gestoreUnlocked=true; return true; }catch(e){ alert("Password Admin errata."); return false; }
     }
-    async function changeStaffPin(){
+    async function changeStaffPin(){ if(demoCode){ alert("In demo PIN e password non si cambiano."); return; }
       const cur=document.getElementById("curPinInput").value.trim();
       const nw=document.getElementById("newPinInput").value.trim();
       if(!/^\d{6}$/.test(cur)||!/^\d{6}$/.test(nw)){ alert("PIN attuale e nuovo PIN: 6 cifre ciascuno."); return; }
@@ -3409,7 +3410,7 @@
         if(confirm("PIN staff cambiato. I dispositivi gia sbloccati restano attivi finche non vengono bloccati. Bloccare ora questo dispositivo per provare il nuovo PIN?")){ staffPinVerifiedInSession=false; try{sessionStorage.removeItem(PIN_SESSION_KEY);}catch(e){} gestoreUnlocked=false; sessionGestorePwd=""; await firebase.auth().signOut().catch(()=>{}); switchTab("cameriere"); checkStaffPinGate(); }
       }catch(e){ alert("Cambio PIN non riuscito: PIN attuale errato?"); ensureGestoreSession(); }
     }
-    async function changeGestorePwd(){
+    async function changeGestorePwd(){ if(demoCode){ alert("In demo PIN e password non si cambiano."); return; }
       const cur=document.getElementById("curGestorePwdInput").value.trim();
       const nw=document.getElementById("newGestorePwdInput").value.trim();
       if(!cur){ alert("Scrivi la password Admin attuale."); return; }
