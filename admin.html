@@ -93,6 +93,34 @@ function addDays(code,d){const l=licenses[code]||{};const base=Math.max(l.expire
 function lockHost(code){const l=licenses[code]||{};err="";if(l.host){db.ref("licenses/"+code+"/host").remove().then(()=>{err="Dominio sbloccato per "+code;render();}).catch((e)=>{err="Sblocco non riuscito: "+(e.code||e.message);render();});}else{db.ref("licenses/"+code+"/host").set(location.hostname).then(()=>{err="Dominio bloccato su "+location.hostname+" per "+code;render();}).catch((e)=>{err="Blocco non riuscito: "+(e.code||e.message);render();});}}
 function closeNow(code){db.ref("licenses/"+code+"/expiresAt").set(now()-1000);}
 function wipe(code){if(document.getElementById("w_"+code).dataset.ok!=="1"){document.getElementById("w_"+code).dataset.ok="1";document.getElementById("w_"+code).textContent="Conferma: elimina tutto";return;}db.ref("demos/"+code).remove().then(()=>db.ref("licenses/"+code).remove());}
+
+async function regenAccess(code){
+  if(busy)return;
+  const l=licenses[code]||{};
+  if(!confirm("Creare nuovi accessi per "+(l.name||code)+"?\n\nNuovo link, nuovo PIN e nuova password. La vecchia demo viene chiusa subito e i vecchi QR non funzionano piu."))return;
+  busy=true;err="";render();
+  try{
+    let nc=(slug(l.name||code)||code).slice(0,13)+rnd("0123456789",3);
+    while((await db.ref("licenses/"+nc).once("value")).exists()) nc=(slug(l.name||code)||code).slice(0,13)+rnd("0123456789",3);
+    const pin=rnd("0123456789",6), pass=rnd("abcdefghjkmnpqrstuvwxyz23456789",8);
+    const sec=firebase.initializeApp(firebaseConfig,"sec"+Date.now());
+    await sec.auth().createUserWithEmailAndPassword("staff-"+nc+"@demo.caffemuseo.it",pin);
+    await sec.auth().signOut();
+    await sec.auth().createUserWithEmailAndPassword("gestore-"+nc+"@demo.caffemuseo.it",pass);
+    await sec.auth().signOut();
+    const exp=Math.max(l.expiresAt||0, now()+5*864e5);
+    await db.ref("licenses/"+nc).set({name:l.name||code,createdAt:now(),expiresAt:exp,maxTables:l.maxTables||10,host:l.host||location.hostname});
+    try{
+      const s=await db.ref("demos/"+code+"/settings").once("value");
+      if(s.exists()) await db.ref("demos/"+nc+"/settings").set(s.val());
+    }catch(e){}
+    await db.ref("licenses/"+code+"/expiresAt").set(now()-1000);
+    const base=site().split("?")[0];
+    lastResult="Nuovi accessi demo "+(l.name||code)+"\n\nLink staff e gestore:\n"+base+"?demo="+nc+"\n\nPIN staff (cucina, bar, camerieri): "+pin+"\nPassword gestore: "+pass+"\n\nVecchia demo chiusa. I QR dei tavoli vanno ristampati dalla sezione Gestore.";
+    err="Vecchia demo "+code+" chiusa, nuovi accessi creati.";
+  }catch(e){err="Rigenerazione non riuscita: "+(e.code||e.message);}
+  busy=false;render();
+}
 function copyRes(){navigator.clipboard&&navigator.clipboard.writeText(lastResult);document.getElementById("cp").textContent="Copiato!";}
 
 function render(){
@@ -104,7 +132,7 @@ function render(){
   h+='<h2>Demo attive</h2>';
   if(!keys.length)h+='<p class="mut">Nessuna demo.</p>';
   keys.forEach((k)=>{const l=licenses[k],rest=left(l.expiresAt||0);
-    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'" data-exp="'+(l.expiresAt||0)+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli<br>'+(l.host?'🔒 dominio: <b>'+esc(l.host)+'</b>':'🔓 dominio non bloccato')+'</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost(\''+k+'\')"">'+(l.host?'🔓 Sblocca dominio':'🔒 Blocca dominio')+'</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
+    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'" data-exp="'+(l.expiresAt||0)+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli<br>'+(l.host?'🔒 dominio: <b>'+esc(l.host)+'</b>':'🔓 dominio non bloccato')+'</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost(\''+k+'\')">'+(l.host?'🔓 Sblocca dominio':'🔒 Blocca dominio')+'</button><button onclick="regenAccess(\''+k+'\')">🔁 Nuovi accessi</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
   h+='<h2>Indirizzo della pagina demo</h2><div class="card"><input id="site" value="'+esc(site())+'"><button onclick="setSite()">Salva</button><p class="mut">E\' l\'indirizzo a cui viene aggiunto ?demo=codice.</p></div><button class="bad" onclick="firebase.auth().signOut()">Esci</button>';
   a.innerHTML=h;
 }
