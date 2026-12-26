@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v35</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v35b</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v35)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v35b)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2732,7 +2732,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v35";
+    const APP_VER = "v35b";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -4131,6 +4131,7 @@
       } else {
         let total = 0;
         let paidTotal = 0;
+        let discTotalAll = 0;
         let html = "";
         const sortedOrders = unpaidTableOrders.slice().sort((a, b) => a.createdAt - b.createdAt);
         sortedOrders.forEach((ord, idx) => {
@@ -4152,10 +4153,17 @@
             </div>`;
           });
           total += ordTotal;
+          const ordDisc = ord.discountPct || 0;
+          const ordDiscAmt = Math.round(ordTotal * ordDisc) / 100;
+          discTotalAll += ordDiscAmt;
+          const ordCover = (ord.coverAmount || 0) - (ord.coverPaid ? (ord.coverAmount || 0) : 0);
           const who = ord.customerName ? ` • 🙋 ${escHtml(ord.customerName)}` : "";
           html += `<div style="margin-top:${idx ? 14 : 0}px; padding:6px 0; font-weight:800; color:var(--accent); border-bottom:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center;"><span>Ordine ${idx + 1} • ${ord.time}${who}</span><span><button onclick="printOrderTicket('${ord.id}')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer; margin-right:6px;">🖨️ Comanda</button><button onclick="cancelOrder('${ord.id}')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--red,#e5483a); background:transparent; color:var(--red,#e5483a); font-weight:800; cursor:pointer;">🗑️ Annulla</button></span></div>` + noteHTML(ord) + rows;
-          if (sortedOrders.length > 1) {
+          if (sortedOrders.length > 1 || ordDisc > 0 || ordCover > 0) {
             html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-weight:800;"><span>Totale ordine ${idx + 1}</span><span>${ordTotal.toFixed(2).replace(".", ",")} €</span></div>`;
+            if (ordDisc > 0) html += `<div style="display:flex; justify-content:space-between; padding:2px 0; color:var(--green); font-weight:800;"><span>Sconto ${ordDisc}%</span><span>−${ordDiscAmt.toFixed(2).replace(".", ",")} €</span></div>`;
+            if (ordCover > 0) html += `<div style="display:flex; justify-content:space-between; padding:2px 0; font-weight:800;"><span>Coperto × ${ord.coverPeople || 0}</span><span>+${ordCover.toFixed(2).replace(".", ",")} €</span></div>`;
+            if (ordDisc > 0 || ordCover > 0) html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-weight:900; color:var(--accent);"><span>Da pagare ordine ${idx + 1}</span><span>${(Math.round((ordTotal - ordDiscAmt + ordCover) * 100) / 100).toFixed(2).replace(".", ",")} €</span></div>`;
           }
         });
         const curDisc = unpaidTableOrders.length ? (unpaidTableOrders[0].discountPct || 0) : 0;
@@ -4163,7 +4171,7 @@
         const coverPeople = coverOrd ? coverOrd.coverPeople : 0;
         const coverAmt = unpaidTableOrders.reduce((s,o)=>s+(o.coverAmount||0),0);
         const coverPaidAmt = unpaidTableOrders.reduce((s,o)=>s+(o.coverPaid ? (o.coverAmount||0) : 0),0);
-        const discAmt = total * curDisc / 100;
+        const discAmt = Math.round(discTotalAll * 100) / 100;
         total = Math.round((total - discAmt + (coverAmt - coverPaidAmt)) * 100) / 100;
         html += `<div style="margin-top:14px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <strong>Sconto:</strong>
