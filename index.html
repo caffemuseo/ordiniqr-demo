@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v31</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v32</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v31)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v32)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2713,7 +2713,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v31";
+    const APP_VER = "v32";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -2983,7 +2983,7 @@
             card.innerHTML = `
               <div class="prod-details">
                 <div class="prod-title">${escHtml(prod.name)}${soldOut ? ' <span style="background:#e5483a; color:#fff; font-size:0.72rem; font-weight:900; padding:2px 8px; border-radius:999px; vertical-align:middle;">ESAURITO</span>' : ""}</div>
-                <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €${!isClientQrSession ? ` <button onclick="toggleSoldOut('${prod.id}')" style="margin-left:8px;padding:4px 10px;border-radius:999px;border:1px solid ${soldOut ? "var(--green)" : "#e5483a"};background:transparent;color:${soldOut ? "var(--green)" : "#e5483a"};font-weight:800;font-size:0.78rem;cursor:pointer;">${soldOut ? "✅ Disponibile" : "🚫 Esaurito"}</button>` : ""}</div>
+                <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €${(!isClientQrSession && (waiterOrderMode || takeawayMode)) ? ` <button onclick="toggleSoldOut('${prod.id}')" style="margin-left:8px;padding:4px 10px;border-radius:999px;border:1px solid ${soldOut ? "var(--green)" : "#e5483a"};background:transparent;color:${soldOut ? "var(--green)" : "#e5483a"};font-weight:800;font-size:0.78rem;cursor:pointer;">${soldOut ? "✅ Rimetti disponibile" : "🚫 Segna esaurito"}</button>` : ""}</div>
               </div>
               <div class="stepper-group">
                 <button class="btn-step-minus" ${soldOut ? "disabled" : ""} onclick="updateClientQty('${prod.id}', -1)">−</button>
