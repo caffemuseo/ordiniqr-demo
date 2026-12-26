@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v29</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v31</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v29)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v31)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1519,6 +1519,7 @@
       <button class="btn-primary-full" id="btnTakeOrder" style="margin-bottom:10px;" onclick="startWaiterOrder()">➕ Prendi ordine al tavolo</button>
       <button class="btn-primary-full" id="btnMoveTable" style="margin-bottom:10px; background:var(--accent); color:#0b0e14; display:none;" onclick="openMoveTablePicker()">🔀 Sposta / unisci a un altro tavolo</button>
       <div id="moveTablePicker" style="display:none; margin-bottom:12px;"></div>
+      <button class="btn-primary-full" id="btnPrintBill" style="margin-bottom:10px; display:none;" onclick="printTableBill()">🖨️ Stampa conto</button>
       <button class="btn-primary-full" style="background:var(--green);" id="btnFreeTable" onclick="freeCurrentDetailTable()">
         Incassa (Segna Pagato) e Libera Tavolo
       </button>
@@ -2712,7 +2713,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v29";
+    const APP_VER = "v31";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -2982,7 +2983,7 @@
             card.innerHTML = `
               <div class="prod-details">
                 <div class="prod-title">${escHtml(prod.name)}${soldOut ? ' <span style="background:#e5483a; color:#fff; font-size:0.72rem; font-weight:900; padding:2px 8px; border-radius:999px; vertical-align:middle;">ESAURITO</span>' : ""}</div>
-                <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €</div>
+                <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €${!isClientQrSession ? ` <button onclick="toggleSoldOut('${prod.id}')" style="margin-left:8px;padding:4px 10px;border-radius:999px;border:1px solid ${soldOut ? "var(--green)" : "#e5483a"};background:transparent;color:${soldOut ? "var(--green)" : "#e5483a"};font-weight:800;font-size:0.78rem;cursor:pointer;">${soldOut ? "✅ Disponibile" : "🚫 Esaurito"}</button>` : ""}</div>
               </div>
               <div class="stepper-group">
                 <button class="btn-step-minus" ${soldOut ? "disabled" : ""} onclick="updateClientQty('${prod.id}', -1)">−</button>
@@ -4100,28 +4101,41 @@
         body.innerHTML = `<p style="color:var(--text-muted);">Questo tavolo è attualmente libero.</p>`;
         btnFree.style.display = "none";
         btnMove.style.display = "none";
+        document.getElementById("btnPrintBill").style.display = "none";
       } else {
         let total = 0;
+        let paidTotal = 0;
         let html = "";
         const sortedOrders = unpaidTableOrders.slice().sort((a, b) => a.createdAt - b.createdAt);
         sortedOrders.forEach((ord, idx) => {
           let ordTotal = 0;
           let rows = "";
-          ord.items.forEach((i) => {
-            const sub = i.qty * i.price;
+          ord.items.forEach((i, ii) => {
+            const paidQ = Math.min(i.qty, i.paidQty || 0);
+            const leftQ = i.qty - paidQ;
+            const sub = leftQ * i.price;
             ordTotal += sub;
-            rows += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-size:1.05rem;">
-              <span>${i.qty}× ${escHtml(i.name)} (${escHtml(deptName(i.dept))})</span>
-              <span>${sub.toFixed(2).replace(".", ",")} €</span>
+            paidTotal += paidQ * i.price;
+            rows += `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; font-size:1.05rem;">
+              <span style="${leftQ === 0 ? "opacity:0.45; text-decoration:line-through;" : ""}">${leftQ}× ${escHtml(i.name)} (${escHtml(deptName(i.dept))})${paidQ ? ` <span style="color:var(--green); font-weight:800; text-decoration:none;">✓ pagati ${paidQ}</span>` : ""}</span>
+              <span style="display:flex; align-items:center; gap:6px;">
+                <span>${sub.toFixed(2).replace(".", ",")} €</span>
+                ${paidQ ? `<button onclick="payOneItem('${ord.id}', ${ii}, -1)" title="Rimetti da pagare" style="padding:6px 10px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer;">↩️</button>` : ""}
+                ${leftQ ? `<button onclick="payOneItem('${ord.id}', ${ii}, 1)" style="padding:6px 10px; border-radius:8px; border:none; background:var(--green); color:#0b0e14; font-weight:900; cursor:pointer;">💶 1</button>` : ""}
+              </span>
             </div>`;
           });
           total += ordTotal;
           const who = ord.customerName ? ` • 🙋 ${escHtml(ord.customerName)}` : "";
-          html += `<div style="margin-top:${idx ? 14 : 0}px; padding:6px 0; font-weight:800; color:var(--accent); border-bottom:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center;"><span>Ordine ${idx + 1} • ${ord.time}${who}</span><button onclick="cancelOrder('${ord.id}')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--red,#e5483a); background:transparent; color:var(--red,#e5483a); font-weight:800; cursor:pointer;">🗑️ Annulla</button></div>` + noteHTML(ord) + rows;
+          html += `<div style="margin-top:${idx ? 14 : 0}px; padding:6px 0; font-weight:800; color:var(--accent); border-bottom:1px solid var(--card-border); display:flex; justify-content:space-between; align-items:center;"><span>Ordine ${idx + 1} • ${ord.time}${who}</span><span><button onclick="printOrderTicket('${ord.id}')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:800; cursor:pointer; margin-right:6px;">🖨️ Comanda</button><button onclick="cancelOrder('${ord.id}')" style="padding:6px 10px; border-radius:8px; border:1px solid var(--red,#e5483a); background:transparent; color:var(--red,#e5483a); font-weight:800; cursor:pointer;">🗑️ Annulla</button></span></div>` + noteHTML(ord) + rows;
           if (sortedOrders.length > 1) {
             html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-weight:800;"><span>Totale ordine ${idx + 1}</span><span>${ordTotal.toFixed(2).replace(".", ",")} €</span></div>`;
           }
         });
+        if (paidTotal > 0) {
+          html += `<div style="margin-top:12px; display:flex; justify-content:space-between; font-weight:800; color:var(--green);">
+            <span>✓ Già incassato (conti separati)</span><span>${paidTotal.toFixed(2).replace(".", ",")} €</span></div>`;
+        }
         html += `<div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--card-border); font-size:1.25rem; font-weight:900; display:flex; justify-content:space-between;">
           <span>Totale da incassare</span>
           <span style="color:var(--accent);">${total.toFixed(2).replace(".", ",")} €</span>
@@ -4129,6 +4143,7 @@
         body.innerHTML = html;
         btnFree.style.display = "block";
         btnMove.style.display = unpaidTableOrders.length ? "block" : "none";
+        document.getElementById("btnPrintBill").style.display = unpaidTableOrders.length ? "block" : "none";
       }
 
       document.getElementById("tableDetailModal").classList.add("open");
@@ -4145,6 +4160,7 @@
       appState.orders.forEach((o) => {
         if (o.table === selectedDetailTable && !o.paid) {
           o.paid = true;
+          o.items.forEach((i) => { i.paidQty = i.qty; });
           o.paidTime = nowTime;
           o.deliveredByWaiter = true;
           syncSingleOrderToCloud(o);
@@ -4159,6 +4175,73 @@
       showToast(`Tavolo ${selectedDetailTable} incassato e liberato!`);
     }
 
+
+
+    function printReceipt(title, rowsHtml, total) {
+      const w = window.open("", "_blank", "width=380,height=600");
+      if (!w) { alert("Consenti le finestre popup per stampare."); return; }
+      const now = new Date().toLocaleString("it-IT");
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title><style>
+        body{font-family:monospace;width:72mm;margin:0 auto;padding:8px;color:#000}
+        h1{font-size:18px;text-align:center;margin:4px 0} .c{text-align:center} .row{display:flex;justify-content:space-between;padding:2px 0;font-size:14px}
+        .tot{border-top:2px dashed #000;margin-top:8px;padding-top:8px;font-size:18px;font-weight:bold}
+        @media print{body{width:auto}}</style></head><body>
+        <h1>${escHtml(appState.venueName || "Caffè Museo")}</h1>
+        <div class="c"><strong>${title}</strong><br>${now}</div><hr>${rowsHtml}
+        ${total !== null ? `<div class="row tot"><span>TOTALE</span><span>${total.toFixed(2).replace(".", ",")} €</span></div>` : ""}
+        <div class="c" style="margin-top:12px">Grazie!</div>
+        <script>window.onload=function(){window.print();}<\/script></body></html>`);
+      w.document.close();
+    }
+    function printTableBill() {
+      const t = selectedDetailTable;
+      const orders = appState.orders.filter((o) => !isTakeaway(o) && o.table === t && !o.paid).sort((a,b)=>a.createdAt-b.createdAt);
+      if (!orders.length) { showToast("Nessun conto da stampare"); return; }
+      let total = 0, rows = "";
+      orders.forEach((ord) => {
+        if (ord.customerName) rows += `<div class="row"><span>🙋 ${escHtml(ord.customerName)} • ${ord.time}</span></div>`;
+        ord.items.forEach((i) => { const left=i.qty-Math.min(i.qty,i.paidQty||0); if (!left) return; const sub=left*i.price; total+=sub;
+          rows += `<div class="row"><span>${left}× ${escHtml(i.name)}</span><span>${sub.toFixed(2).replace(".",",")} €</span></div>`; });
+      });
+      printReceipt("Conto Tavolo " + t, rows, total);
+    }
+    function printOrderTicket(orderId) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      let rows = "";
+      if (ord.note) rows += `<div class="row"><strong>📝 ${escHtml(ord.note)}</strong></div>`;
+      ord.items.forEach((i) => { rows += `<div class="row"><span><strong>${i.qty}× ${escHtml(i.name)}</strong></span><span>${escHtml(deptName(i.dept))}</span></div>`; });
+      const title = isTakeaway(ord) ? ("Asporto " + (ord.customerName||"") + " " + (ord.pickupTime||"")) : ("Comanda Tavolo " + ord.table + (ord.customerName ? " • " + ord.customerName : ""));
+      printReceipt(title, rows, null);
+    }
+
+
+    function payOneItem(orderId, itemIdx, delta) {
+      const ord = appState.orders.find((o) => o.id === orderId);
+      if (!ord || !ord.items[itemIdx]) return;
+      const it = ord.items[itemIdx];
+      it.paidQty = Math.min(it.qty, Math.max(0, (it.paidQty || 0) + delta));
+      const orderDone = ord.items.every((i) => (i.paidQty || 0) >= i.qty);
+      if (orderDone && !ord.paid) {
+        ord.paid = true;
+        ord.paidTime = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+        ord.deliveredByWaiter = true;
+      }
+      if (!orderDone && ord.paid) { ord.paid = false; ord.paidTime = null; }
+      syncSingleOrderToCloud(ord);
+      const t = ord.table;
+      const stillOpen = appState.orders.some((o) => !isTakeaway(o) && o.table === t && !o.paid);
+      if (!stillOpen && !isTakeaway(ord)) {
+        syncTableOccupancyToCloud(t, false);
+        closeTableDetailModal();
+        showToast(`Tavolo ${t} tutto incassato e liberato!`);
+      } else {
+        syncTableOccupancyToCloud(t, true);
+        openTableDetail(t);
+        showToast(delta > 0 ? `💶 Incassato 1× ${it.name}` : `↩️ Rimesso da pagare 1× ${it.name}`);
+      }
+      renderAllViews();
+    }
 
     function openMoveTablePicker() {
       const src = selectedDetailTable;
