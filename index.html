@@ -1205,6 +1205,7 @@
     <button class="nav-tab" data-tab="bar" onclick="switchTab('bar')">Bar<span class="tab-badge-count" id="badgeBar" style="display:none;">0</span></button>
     <button class="nav-tab" data-tab="cameriere" onclick="switchTab('cameriere')">Cameriere<span class="tab-badge-count" id="badgeCameriere" style="display:none;">0</span></button>
     <button class="nav-tab" data-tab="riepilogo" onclick="switchTab('riepilogo')">Riepilogo</button>
+    <button class="nav-tab" id="btnLockStaff" onclick="lockStaff()" title="Chiudi sessione staff">🔒 Blocca</button>
     <div class="db-led-badge offline" id="staffDbLed" onclick="forceCloudRefresh()" title="Tocca per aggiornare subito">
       <span class="db-led-dot"></span>
       <span id="staffDbLedText">Offline</span>
@@ -1212,7 +1213,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v43</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v44</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1284,7 +1285,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v43)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v44)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2861,7 +2862,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v43";
+    const APP_VER = "v44";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3405,7 +3406,7 @@
         await cred.user.updatePassword(nw);
         document.getElementById("curPinInput").value=""; document.getElementById("newPinInput").value="";
         await ensureGestoreSession();
-        alert("PIN staff cambiato. Comunica il nuovo PIN allo staff: i dispositivi gia sbloccati restano attivi fino alla chiusura.");
+        if(confirm("PIN staff cambiato. I dispositivi gia sbloccati restano attivi finche non vengono bloccati. Bloccare ora questo dispositivo per provare il nuovo PIN?")){ staffPinVerifiedInSession=false; try{sessionStorage.removeItem(PIN_SESSION_KEY);}catch(e){} gestoreUnlocked=false; sessionGestorePwd=""; await firebase.auth().signOut().catch(()=>{}); switchTab("cameriere"); checkStaffPinGate(); }
       }catch(e){ alert("Cambio PIN non riuscito: PIN attuale errato?"); ensureGestoreSession(); }
     }
     async function changeGestorePwd(){
@@ -3423,6 +3424,17 @@
         document.getElementById("curGestorePwdInput").value=""; document.getElementById("newGestorePwdInput").value="";
         alert("Password Admin cambiata.");
       }catch(e){ alert("Cambio password non riuscito: esci con Blocca, rientra e riprova."); }
+    }
+
+
+    function lockStaff(){
+      if(!confirm("Bloccare lo staff su questo dispositivo? Per rientrare serve il PIN.")) return;
+      staffPinVerifiedInSession=false;
+      try{ sessionStorage.removeItem(PIN_SESSION_KEY); }catch(e){}
+      gestoreUnlocked=false; sessionGestorePwd="";
+      const done=()=>{ switchTab("cameriere"); checkStaffPinGate(); };
+      if(useFirebase && firebase.auth().currentUser){ firebase.auth().signOut().then(done).catch(done); }
+      else done();
     }
 
     function logoutGestore() {
