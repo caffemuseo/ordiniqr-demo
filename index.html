@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v34</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v35</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v34)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v35)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1289,6 +1289,14 @@
       <div style="display:flex; gap:8px;">
         <input type="text" id="venueNameInput" class="input-dark" placeholder="Es. Caffè Museo" />
         <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="saveVenueName()">Salva</button>
+      </div>
+    </div>
+
+    <div class="section-heading no-print">Coperto a persona (0 = niente coperto)</div>
+    <div class="admin-box no-print">
+      <div style="display:flex; gap:8px;">
+        <input type="text" inputmode="decimal" id="coverChargeInput" class="input-dark" placeholder="Es. 1,50" />
+        <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="saveCoverCharge()">Salva</button>
       </div>
     </div>
 
@@ -1630,6 +1638,7 @@
       maxTables: 6,
       qrMode: "per_table",
       venueName: "Caffè Museo",
+      coverCharge: 0,
       logoDataUrl: "",
       products: [
         { id: "p1", cat: "Caffetteria", name: "Espresso", price: 1.20, dept: "bar" },
@@ -2027,6 +2036,7 @@
         appState.maxTables = s.maxTables || DEFAULT_STATE.maxTables;
         appState.qrMode = s.qrMode || DEFAULT_STATE.qrMode;
         appState.venueName = s.venueName !== undefined ? s.venueName : DEFAULT_STATE.venueName;
+        appState.coverCharge = Number(s.coverCharge) || 0;
         appState.logoDataUrl = s.logoDataUrl || "";
         if (Array.isArray(s.products)) {
           appState.products = s.products;
@@ -2295,6 +2305,7 @@
           maxTables: demoCode ? Math.min(appState.maxTables, licenseState.maxTables) : appState.maxTables,
           qrMode: appState.qrMode,
           venueName: appState.venueName,
+          coverCharge: appState.coverCharge || 0,
           logoDataUrl: appState.logoDataUrl,
           products: appState.products,
           departments: getDepartments(),
@@ -2721,7 +2732,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v34";
+    const APP_VER = "v35";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3698,6 +3709,8 @@
       renderDepartmentsAdmin();
       renderCatSelect();
       renderStaffNamesBox();
+      const coverInput = document.getElementById("coverChargeInput");
+      if (coverInput && document.activeElement !== coverInput) coverInput.value = appState.coverCharge ? String(appState.coverCharge).replace(".", ",") : "";
       const venueInput = document.getElementById("venueNameInput");
       if (venueInput && document.activeElement !== venueInput) {
         venueInput.value = appState.venueName || "";
@@ -4145,6 +4158,28 @@
             html += `<div style="display:flex; justify-content:space-between; padding:4px 0; font-weight:800;"><span>Totale ordine ${idx + 1}</span><span>${ordTotal.toFixed(2).replace(".", ",")} €</span></div>`;
           }
         });
+        const curDisc = unpaidTableOrders.length ? (unpaidTableOrders[0].discountPct || 0) : 0;
+        const coverOrd = unpaidTableOrders.find((o) => (o.coverPeople || 0) > 0);
+        const coverPeople = coverOrd ? coverOrd.coverPeople : 0;
+        const coverAmt = unpaidTableOrders.reduce((s,o)=>s+(o.coverAmount||0),0);
+        const coverPaidAmt = unpaidTableOrders.reduce((s,o)=>s+(o.coverPaid ? (o.coverAmount||0) : 0),0);
+        const discAmt = total * curDisc / 100;
+        total = Math.round((total - discAmt + (coverAmt - coverPaidAmt)) * 100) / 100;
+        html += `<div style="margin-top:14px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <strong>Sconto:</strong>
+          ${[0,5,10,15,20].map((p)=>`<button onclick="setTableDiscount(${p})" style="padding:7px 12px; border-radius:999px; border:2px solid ${curDisc===p ? "var(--green)" : "var(--card-border)"}; background:${curDisc===p ? "var(--green)" : "transparent"}; color:${curDisc===p ? "#0b0e14" : "inherit"}; font-weight:900; cursor:pointer;">${p}%</button>`).join("")}
+          ${discAmt > 0 ? `<span style="color:var(--green); font-weight:800;">−${discAmt.toFixed(2).replace(".", ",")} €</span>` : ""}
+        </div>`;
+        if ((appState.coverCharge || 0) > 0) {
+          html += `<div style="margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong>Coperto</strong> <span style="color:var(--text-muted);">${(appState.coverCharge).toFixed(2).replace(".", ",")} € ×</span>
+            <button onclick="changeCoverPeople(-1)" style="width:34px; height:34px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">−</button>
+            <strong>${coverPeople} persone</strong>
+            <button onclick="changeCoverPeople(1)" style="width:34px; height:34px; border-radius:8px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">+</button>
+            <span>= ${coverAmt.toFixed(2).replace(".", ",")} €</span>
+            ${coverAmt > coverPaidAmt ? `<button onclick="payCover()" style="padding:7px 12px; border-radius:8px; border:none; background:var(--green); color:#0b0e14; font-weight:900; cursor:pointer;">💶 Incassa coperto</button>` : (coverAmt > 0 ? `<span style="color:var(--green); font-weight:800;">✓ coperto pagato</span>` : "")}
+          </div>`;
+        }
         if (paidTotal > 0) {
           html += `<div style="margin-top:12px; display:flex; justify-content:space-between; font-weight:800; color:var(--green);">
             <span>✓ Già incassato (conti separati)</span><span>${paidTotal.toFixed(2).replace(".", ",")} €</span></div>`;
@@ -4217,7 +4252,12 @@
         ord.items.forEach((i) => { const left=i.qty-Math.min(i.qty,i.paidQty||0); if (!left) return; const sub=left*i.price; total+=sub;
           rows += `<div class="row"><span>${left}× ${escHtml(i.name)}</span><span>${sub.toFixed(2).replace(".",",")} €</span></div>`; });
       });
-      printReceipt("Conto Tavolo " + t, rows, total);
+      const disc = orders.length ? (orders[0].discountPct || 0) : 0;
+      const coverAmt = orders.reduce((s,o)=>s+((o.coverAmount||0) - (o.coverPaid ? (o.coverAmount||0) : 0)),0);
+      const coverPeople = orders.reduce((s,o)=>s+(o.coverPeople||0),0);
+      if (disc > 0) { const dAmt = total * disc / 100; rows += `<div class="row"><span>Sconto ${disc}%</span><span>-${dAmt.toFixed(2).replace(".",",")} €</span></div>`; total -= dAmt; }
+      if (coverAmt > 0) { rows += `<div class="row"><span>Coperto × ${coverPeople}</span><span>${coverAmt.toFixed(2).replace(".",",")} €</span></div>`; total += coverAmt; }
+      printReceipt("Conto Tavolo " + t, rows, Math.round(total*100)/100);
     }
     function printOrderTicket(orderId) {
       const ord = appState.orders.find((o) => o.id === orderId);
@@ -4249,11 +4289,47 @@
       if (ord.payCard < 0) ord.payCard = 0;
       if (ord.payCash < 0) ord.payCash = 0;
     }
-    function orderTotal(o) { return o.items.reduce((s,i)=>s+i.qty*i.price,0); }
+    function orderGross(o) { return o.items.reduce((s,i)=>s+i.qty*i.price,0); }
+    function orderTotal(o) { return Math.round((orderGross(o) * (1 - (o.discountPct || 0) / 100) + (o.coverAmount || 0)) * 100) / 100; }
     function orderPaidAmount(o) {
       const rec = (o.payCash || 0) + (o.payCard || 0);
       if (rec > 0) return Math.min(rec, orderTotal(o));
       return o.paid ? orderTotal(o) : 0;
+    }
+
+
+    function saveCoverCharge() {
+      const v = parseFloat(document.getElementById("coverChargeInput").value.replace(",", "."));
+      appState.coverCharge = isNaN(v) || v < 0 ? 0 : Math.round(v * 100) / 100;
+      saveState();
+      showToast(appState.coverCharge ? `Coperto impostato: ${appState.coverCharge.toFixed(2).replace(".", ",")} € a persona` : "Coperto disattivato");
+    }
+    function tableUnpaidOrders(t) { return appState.orders.filter((o) => !isTakeaway(o) && o.table === t && !o.paid); }
+    function setTableDiscount(pct) {
+      const t = selectedDetailTable;
+      tableUnpaidOrders(t).forEach((o) => { o.discountPct = pct; syncSingleOrderToCloud(o); });
+      openTableDetail(t);
+      showToast(pct ? `Sconto ${pct}% applicato al tavolo ${t}` : `Sconto tolto dal tavolo ${t}`);
+    }
+    function changeCoverPeople(delta) {
+      const t = selectedDetailTable;
+      const orders = tableUnpaidOrders(t).sort((a,b)=>a.createdAt-b.createdAt);
+      if (!orders.length) return;
+      const first = orders[0];
+      first.coverPeople = Math.min(50, Math.max(0, (first.coverPeople || 0) + delta));
+      first.coverAmount = Math.round(first.coverPeople * (appState.coverCharge || 0) * 100) / 100;
+      syncSingleOrderToCloud(first);
+      openTableDetail(t);
+    }
+    function payCover() {
+      const t = selectedDetailTable;
+      const ord = tableUnpaidOrders(t).find((o) => (o.coverAmount || 0) > 0 && !o.coverPaid);
+      if (!ord) return;
+      recordPayment(ord, ord.coverAmount);
+      ord.coverPaid = true;
+      syncSingleOrderToCloud(ord);
+      openTableDetail(t);
+      showToast(`💶 Coperto incassato: ${ord.coverAmount.toFixed(2).replace(".", ",")} €`);
     }
 
     function payOneItem(orderId, itemIdx, delta) {
@@ -4261,7 +4337,7 @@
       if (!ord || !ord.items[itemIdx]) return;
       const it = ord.items[itemIdx];
       it.paidQty = Math.min(it.qty, Math.max(0, (it.paidQty || 0) + delta));
-      recordPayment(ord, delta * it.price);
+      recordPayment(ord, Math.round(delta * it.price * (1 - (ord.discountPct || 0) / 100) * 100) / 100);
       const orderDone = ord.items.every((i) => (i.paidQty || 0) >= i.qty);
       if (orderDone && !ord.paid) {
         ord.paid = true;
