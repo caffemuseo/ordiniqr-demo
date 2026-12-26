@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v32</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v33</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1280,7 +1280,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v32)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v33)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -2713,7 +2713,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v32";
+    const APP_VER = "v33";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -4015,7 +4015,7 @@
 
       renderReservations();
       const list = document.getElementById("cameriereOrdersList");
-      const toDeliverOrders = appState.orders.filter((o) => !o.deliveredByWaiter);
+      const toDeliverOrders = appState.orders.filter((o) => !o.deliveredByWaiter || (isTakeaway(o) && !o.paid));
 
       if (toDeliverOrders.length === 0) {
         list.innerHTML = `<p style="color:var(--text-muted);">Nessun ordine da consegnare al momento.</p>`;
@@ -4036,7 +4036,11 @@
           let bottomBtnClass = "btn-waiter-delivered";
           let bottomBtnText = "✓ Ordine consegnato";
 
-          if (isAllReady) {
+          const deliveredUnpaidTakeaway = isTakeaway(ord) && ord.deliveredByWaiter && !ord.paid;
+          if (deliveredUnpaidTakeaway) {
+            cardStateClass = "is-ready";
+            statusBadgeHtml = `<span class="waiter-status-pill deliver">💶 Consegnato — DA INCASSARE</span>`;
+          } else if (isAllReady) {
             cardStateClass = "is-ready";
             statusBadgeHtml = `<span class="waiter-status-pill deliver">🔔 Ordine da consegnare</span>`;
             bottomBtnClass = "btn-waiter-delivered pending-delivery";
@@ -4075,11 +4079,11 @@
                   `;
                 })
                 .join("")}
-              <button class="${bottomBtnClass}" onclick="markOrderDeliveredByWaiter('${ord.id}')">
+              ${deliveredUnpaidTakeaway ? "" : `<button class="${bottomBtnClass}" onclick="markOrderDeliveredByWaiter('${ord.id}')">
                 ${isTakeaway(ord) ? bottomBtnText.replace("consegnare", "consegnare al cliente").replace("consegnato", "consegnato al cliente") : bottomBtnText}
-              </button>
+              </button>`}
               <button onclick="cancelOrder('${ord.id}')" style="margin-top:8px; width:100%; padding:9px; border-radius:10px; border:1px solid var(--red,#e5483a); background:transparent; color:var(--red,#e5483a); font-weight:800; cursor:pointer;">🗑️ Annulla ordine</button>
-              ${isTakeaway(ord) ? `<button class="btn-ticket-action" style="background:${ord.paid ? "rgba(255,255,255,0.2)" : "var(--green)"}; color:${ord.paid ? "#fff" : "#0b0e14"};" onclick="toggleOrderPaidStatus('${ord.id}')">${ord.paid ? "✓ Pagato — tocca per annullare" : "💶 Incassa asporto"}</button>` : ""}
+              ${isTakeaway(ord) ? `<button class="btn-ticket-action" style="background:${ord.paid ? "rgba(255,255,255,0.2)" : "var(--green)"}; color:${ord.paid ? "#fff" : "#0b0e14"};" onclick="toggleOrderPaidStatus('${ord.id}')">${ord.paid ? "✓ Pagato — tocca per annullare" : "💶 Incassa asporto " + ord.items.reduce((s,i)=>s+i.qty*i.price,0).toFixed(2).replace(".",",") + " €"}</button>` : ""}
             </div>
           `;
         })
@@ -4521,7 +4525,7 @@
     }
 
     function updateNavBadges() {
-      const cameriereCount = appState.orders.filter((o) => !o.deliveredByWaiter).length;
+      const cameriereCount = appState.orders.filter((o) => !o.deliveredByWaiter || (isTakeaway(o) && !o.paid)).length;
       const bCam = document.getElementById("badgeCameriere");
       getDepartments().forEach((d) => {
         const count = appState.orders.filter((o) => ["attesa", "pronto"].includes(deptStatus(o, d.id))).length;

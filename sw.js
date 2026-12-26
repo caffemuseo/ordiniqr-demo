@@ -3,7 +3,7 @@
 // Il nome cache include la cartella del sito: cosi versione vera e demo,
 // anche sullo stesso dominio, non si sovrascrivono la cache a vicenda.
 const SCOPE_SLUG = new URL(self.registration.scope).pathname.replace(/[^a-z0-9]+/gi, '-');
-const CACHE_NAME = 'ordini' + SCOPE_SLUG + 'v32';
+const CACHE_NAME = 'ordini' + SCOPE_SLUG + 'v33';
 const ASSETS = [
   './',
   './index.html',
