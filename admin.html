@@ -104,7 +104,7 @@ function render(){
   h+='<h2>Demo attive</h2>';
   if(!keys.length)h+='<p class="mut">Nessuna demo.</p>';
   keys.forEach((k)=>{const l=licenses[k],rest=left(l.expiresAt||0);
-    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost('"+k+"')">🔒 Blocca dominio</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
+    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost(\''+k+'\')">🔒 Blocca dominio</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
   h+='<h2>Indirizzo della pagina demo</h2><div class="card"><input id="site" value="'+esc(site())+'"><button onclick="setSite()">Salva</button><p class="mut">E\' l\'indirizzo a cui viene aggiunto ?demo=codice.</p></div><button class="bad" onclick="firebase.auth().signOut()">Esci</button>';
   a.innerHTML=h;
 }
