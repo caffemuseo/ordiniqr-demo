@@ -11,7 +11,7 @@
 <style>
 :root{--bg:#0b0f1a;--card:#161c2e;--ink:#f1efe8;--mut:#99a3ba;--acc:#ffc83d;--red:#e5483a;--ok:#3ddc97;--line:#2a3350}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px;max-width:760px;margin:0 auto}
+body{margin:0;backgrounda:var(--bg);color:var(--ink);font:500 17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px;max-width:760px;margin:0 auto}
 h1{font-size:1.6rem;margin:8px 0 14px}h2{font-size:1.15rem;margin:26px 0 10px;border-left:5px solid var(--acc);padding-left:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
 input{width:100%;font:inherit;padding:12px;border-radius:10px;border:2px solid var(--line);background:#0f1424;color:var(--ink);margin:6px 0}
@@ -90,7 +90,7 @@ async function createDemo(){
   busy=false;render();
 }
 function addDays(code,d){const l=licenses[code]||{};const base=Math.max(l.expiresAt||0,now());db.ref("licenses/"+code+"/expiresAt").set(base+d*864e5);}
-function lockHost(code){let h="";try{h=new URL(site()).hostname}catch(e){h=location.hostname}db.ref("licenses/"+code+"/host").set(h);}
+function lockHost(code){const l=licenses[code]||{};err="";if(l.host){db.ref("licenses/"+code+"/host").remove().then(()=>{err="Dominio sbloccato per "+code;render();}).catch((e)=>{err="Sblocco non riuscito: "+(e.code||e.message);render();});}else{db.ref("licenses/"+code+"/host").set(location.hostname).then(()=>{err="Dominio bloccato su "+location.hostname+" per "+code;render();}).catch((e)=>{err="Blocco non riuscito: "+(e.code||e.message);render();});}}
 function closeNow(code){db.ref("licenses/"+code+"/expiresAt").set(now()-1000);}
 function wipe(code){if(document.getElementById("w_"+code).dataset.ok!=="1"){document.getElementById("w_"+code).dataset.ok="1";document.getElementById("w_"+code).textContent="Conferma: elimina tutto";return;}db.ref("demos/"+code).remove().then(()=>db.ref("licenses/"+code).remove());}
 function copyRes(){navigator.clipboard&&navigator.clipboard.writeText(lastResult);document.getElementById("cp").textContent="Copiato!";}
@@ -104,7 +104,7 @@ function render(){
   h+='<h2>Demo attive</h2>';
   if(!keys.length)h+='<p class="mut">Nessuna demo.</p>';
   keys.forEach((k)=>{const l=licenses[k],rest=left(l.expiresAt||0);
-    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'" data-exp="'+(l.expiresAt||0)+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost(\''+k+'\')">🔒 Blocca dominio</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
+    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'" data-exp="'+(l.expiresAt||0)+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli<br>'+(l.host?'🔒 dominio: <b>'+esc(l.host)+'</b>':'🔓 dominio non bloccato')+'</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost(\''+k+'\')"">'+(l.host?'🔓 Sblocca dominio':'🔒 Blocca dominio')+'</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
   h+='<h2>Indirizzo della pagina demo</h2><div class="card"><input id="site" value="'+esc(site())+'"><button onclick="setSite()">Salva</button><p class="mut">E\' l\'indirizzo a cui viene aggiunto ?demo=codice.</p></div><button class="bad" onclick="firebase.auth().signOut()">Esci</button>';
   a.innerHTML=h;
 }
