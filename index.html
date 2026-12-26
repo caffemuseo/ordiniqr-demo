@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v42</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v43</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1284,7 +1284,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v42)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v43)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1304,6 +1304,7 @@
         <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="changeStaffPin()">Cambia PIN</button>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <input type="password" id="curGestorePwdInput" class="input-dark" placeholder="Password Admin attuale" style="flex:1; min-width:160px;" />
         <input type="password" id="newGestorePwdInput" class="input-dark" placeholder="Nuova password Admin (min 8)" style="flex:1; min-width:180px;" />
         <button class="btn-primary-full" style="width:auto; padding:0 18px;" onclick="changeGestorePwd()">Cambia password</button>
       </div>
@@ -2860,7 +2861,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v42";
+    const APP_VER = "v43";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -3408,13 +3409,18 @@
       }catch(e){ alert("Cambio PIN non riuscito: PIN attuale errato?"); ensureGestoreSession(); }
     }
     async function changeGestorePwd(){
+      const cur=document.getElementById("curGestorePwdInput").value.trim();
       const nw=document.getElementById("newGestorePwdInput").value.trim();
+      if(!cur){ alert("Scrivi la password Admin attuale."); return; }
       if(nw.length<8){ alert("Nuova password Admin: almeno 8 caratteri."); return; }
-      if(!(await ensureGestoreSession())) return;
+      if(cur===nw){ alert("La nuova password e uguale all'attuale."); return; }
+      try{ await firebase.auth().signInWithEmailAndPassword(GESTORE_EMAIL,cur); }
+      catch(e){ loginFailed(); alert("Password Admin attuale errata."); return; }
+      gestoreUnlocked=true; lastGestoreActivity=Date.now();
       try{
         await firebase.auth().currentUser.updatePassword(nw);
         sessionGestorePwd=nw;
-        document.getElementById("newGestorePwdInput").value="";
+        document.getElementById("curGestorePwdInput").value=""; document.getElementById("newGestorePwdInput").value="";
         alert("Password Admin cambiata.");
       }catch(e){ alert("Cambio password non riuscito: esci con Blocca, rientra e riprova."); }
     }
