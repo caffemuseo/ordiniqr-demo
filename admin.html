@@ -62,7 +62,7 @@ firebase.auth().onAuthStateChanged((u)=>{
 
 function login(){
   err="";
-  firebase.auth().signInWithEmailAndPassword(ADMIN_EMAIL,document.getElementById("pw").value).catch(()=>{err="Password errata.";render();});
+  firebase.auth().signInWithEmailAndPassword(ADMIN_EMAIL,document.getElementById("pw").value).catch((e)=>{err="Accesso rifiutato: "+(e.code||e.message);render();});
 }
 function setSite(){try{localStorage.setItem("demo_site",document.getElementById("site").value.trim());}catch(e){}render();}
 
@@ -70,7 +70,7 @@ async function createDemo(){
   if(busy)return;
   const name=document.getElementById("n").value.trim();
   const days=Math.max(1,parseInt(document.getElementById("d").value,10)||5);
-  const tables=Math.min(50,Math.max(1,parseInt(document.getElementById("t").value,10)||6));
+  const tables=Math.min(50,Math.max(1,parseInt(document.getElementById("t").value,10)||10));
   let code=slug(name);
   if(!code){err="Scrivi il nome del locale.";render();return;}
   busy=true;err="";render();
@@ -83,27 +83,28 @@ async function createDemo(){
     await sec.auth().signOut();
     await sec.auth().createUserWithEmailAndPassword("gestore-"+code+"@demo.caffemuseo.it",pass);
     await sec.auth().signOut();
-    await db.ref("licenses/"+code).set({name:name,createdAt:now(),expiresAt:now()+days*864e5,maxTables:tables});
+    await db.ref("licenses/"+code).set({name:name,createdAt:now(),expiresAt:now()+days*864e5,maxTables:tables,host:(function(){try{return new URL(site()).hostname}catch(e){return location.hostname}})()});
     const base=site().split("?")[0];
     lastResult="Demo "+name+" ("+days+" giorni, max "+tables+" tavoli)\n\nLink staff e gestore:\n"+base+"?demo="+code+"\n\nPIN staff (cucina, bar, camerieri): "+pin+"\nPassword gestore: "+pass+"\n\nI QR dei tavoli si stampano dalla sezione Gestore.";
   }catch(e){err="Creazione non riuscita: "+(e.code||e.message);}
   busy=false;render();
 }
 function addDays(code,d){const l=licenses[code]||{};const base=Math.max(l.expiresAt||0,now());db.ref("licenses/"+code+"/expiresAt").set(base+d*864e5);}
+function lockHost(code){let h="";try{h=new URL(site()).hostname}catch(e){h=location.hostname}db.ref("licenses/"+code+"/host").set(h);}
 function closeNow(code){db.ref("licenses/"+code+"/expiresAt").set(now()-1000);}
 function wipe(code){if(document.getElementById("w_"+code).dataset.ok!=="1"){document.getElementById("w_"+code).dataset.ok="1";document.getElementById("w_"+code).textContent="Conferma: elimina tutto";return;}db.ref("demos/"+code).remove().then(()=>db.ref("licenses/"+code).remove());}
 function copyRes(){navigator.clipboard&&navigator.clipboard.writeText(lastResult);document.getElementById("cp").textContent="Copiato!";}
 
 function render(){
   const a=document.getElementById("app");
-  if(!user){a.innerHTML='<div class="card"><p class="mut">Accedi come amministratore.</p><input id="pw" type="password" placeholder="Password" onkeydown="if(event.keyCode==13)login()"><button class="pri" onclick="login()">Entra</button>'+(err?'<p class="err">'+esc(err)+'</p>':'')+'</div>';return;}
+  if(!user){a.innerHTML='<div class="card"><p class="mut">Accedi come amministratore.<br>Progetto: <b>caffemuseo-demo</b> • Utente: <b>admin@caffemuseo.it</b></p><input id="pw" type="password" placeholder="Password" onkeydown="if(event.keyCode==13)login()"><button class="pri" onclick="login()">Entra</button>'+(err?'<p class="err">'+esc(err)+'</p>':'')+'</div>';return;}
   const keys=Object.keys(licenses).sort((x,y)=>(licenses[y].createdAt||0)-(licenses[x].createdAt||0));
-  let h='<h2>Nuova demo</h2><div class="card"><input id="n" placeholder="Nome del locale (es. Bar Rossi)"><div class="row"><div><span class="mut">Giorni</span><input id="d" type="number" value="5"></div><div><span class="mut">Tavoli massimi</span><input id="t" type="number" value="6"></div></div><button class="pri" onclick="createDemo()" '+(busy?'disabled':'')+'>'+(busy?'Creo...':'Crea demo')+'</button>'+(err?'<p class="err">'+esc(err)+'</p>':'')+'</div>';
+  let h='<h2>Nuova demo</h2><div class="card"><input id="n" placeholder="Nome del locale (es. Bar Rossi)"><div class="row"><div><span class="mut">Giorni</span><input id="d" type="number" value="5"></div><div><span class="mut">Tavoli massimi</span><input id="t" type="number" value="10"></div></div><button class="pri" onclick="createDemo()" '+(busy?'disabled':'')+'>'+(busy?'Creo...':'Crea demo')+'</button>'+(err?'<p class="err">'+esc(err)+'</p>':'')+'</div>';
   if(lastResult)h+='<div class="card"><b>Da inviare al bar</b><pre>'+esc(lastResult)+'</pre><button id="cp" onclick="copyRes()">Copia testo</button><p class="mut">PIN e password non vengono mostrati di nuovo: salvali ora.</p></div>';
   h+='<h2>Demo attive</h2>';
   if(!keys.length)h+='<p class="mut">Nessuna demo.</p>';
   keys.forEach((k)=>{const l=licenses[k],rest=left(l.expiresAt||0);
-    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||6)+' tavoli</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
+    h+='<div class="card"><div class="row"><b>'+esc(l.name||k)+'</b><span class="pill '+(rest?'live':'dead')+'">'+(rest?'Attiva: '+rest:'Scaduta')+'</span></div><div class="mut">codice '+esc(k)+' • max '+esc(l.maxTables||10)+' tavoli</div><div class="row" style="margin-top:8px"><button onclick="addDays(\''+k+'\',1)">+1 giorno</button><button onclick="addDays(\''+k+'\',5)">+5 giorni</button><button class="bad" onclick="closeNow(\''+k+'\')">Chiudi ora</button><button onclick="lockHost('"+k+"')">🔒 Blocca dominio</button><button class="bad" id="w_'+k+'" onclick="wipe(\''+k+'\')">Elimina dati</button></div></div>';});
   h+='<h2>Indirizzo della pagina demo</h2><div class="card"><input id="site" value="'+esc(site())+'"><button onclick="setSite()">Salva</button><p class="mut">E\' l\'indirizzo a cui viene aggiunto ?demo=codice.</p></div><button class="bad" onclick="firebase.auth().signOut()">Esci</button>';
   a.innerHTML=h;
 }
