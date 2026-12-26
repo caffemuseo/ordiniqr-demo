@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v37</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v38</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1227,6 +1227,10 @@
       <span id="waiterBannerText">👤 Ordine preso dal cameriere</span>
       <button onclick="cancelWaiterOrder()" style="background:#111; color:#fff; border:none; border-radius:8px; padding:8px 12px; font-weight:800; cursor:pointer;">← Torna ai tavoli</button>
     </div>
+    <div style="display:flex; justify-content:flex-end; gap:6px; padding:10px 16px 0;">
+      <button class="lang-btn" data-lang="it" onclick="setClientLang('it')" style="padding:7px 14px; border-radius:999px; border:2px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">🇮🇹 IT</button>
+      <button class="lang-btn" data-lang="en" onclick="setClientLang('en')" style="padding:7px 14px; border-radius:999px; border:2px solid var(--card-border); background:transparent; color:inherit; font-weight:900; cursor:pointer;">🇬🇧 EN</button>
+    </div>
     <div class="client-table-hero" onclick="openClientTableSelector()" title="Tocca per cambiare tavolo (se consentito)">
       <img id="clientLogoImg" class="client-logo-img" alt="Logo locale" />
       <div class="client-table-col">
@@ -1240,12 +1244,12 @@
 
     <div class="client-confirmed-box" id="clientConfirmedBox">
       <div class="confirmed-message">
-        Ordine ricevuto!<br>
-        Lo portiamo al tavolo <span id="confirmedTableNum">1</span>.
+        <span id="confReceived">Ordine ricevuto!</span><br>
+        <span id="confBring">Lo portiamo al tavolo</span> <span id="confirmedTableNum">1</span>.
       </div>
       <p id="confirmedPendingNote" style="display:none; margin:10px 0 0; font-weight:900; color:#7c2d12;">⏳ Connessione assente: ordine salvato sul telefono, partirà da solo appena torna la rete. Non chiudere la pagina.</p>
-      <p style="margin:10px 0 0; font-size:0.95rem; opacity:0.85;">Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.</p>
-      <button class="btn-order-again" onclick="startAnotherOrder()">
+      <p id="confMulti" style="margin:10px 0 0; font-size:0.95rem; opacity:0.85;">Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.</p>
+      <button class="btn-order-again" id="btnOrderAgain" onclick="startAnotherOrder()">
         Invia un altro ordine
       </button>
     </div>
@@ -1256,9 +1260,9 @@
     <div style="padding:10px 16px 0;">
       <input type="text" id="orderNoteInput" class="input-dark" maxlength="120" placeholder="📝 Note: senza zucchero, cottura media, allergie..." autocomplete="off" spellcheck="false" />
       <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-        <button type="button" onclick="addNoteChip('Senza glutine')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">Senza glutine</button>
-        <button type="button" onclick="addNoteChip('Senza lattosio')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">Senza lattosio</button>
-        <button type="button" onclick="addNoteChip('Allergia: ')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">⚠️ Allergia...</button>
+        <button type="button" id="chipGluten" onclick="addNoteChip('Senza glutine')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">Senza glutine</button>
+        <button type="button" id="chipLactose" onclick="addNoteChip('Senza lattosio')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">Senza lattosio</button>
+        <button type="button" id="chipAllergy" onclick="addNoteChip('Allergia: ')" style="padding:7px 12px; border-radius:999px; border:1px solid var(--card-border); background:transparent; color:inherit; font-weight:700; cursor:pointer;">⚠️ Allergia...</button>
       </div>
     </div>
     <div id="clientCatalogContainer"></div>
@@ -1268,7 +1272,7 @@
   <div class="client-bottom-bar visible" id="clientBottomBar">
     <div class="client-bottom-inner">
       <div class="total-box">
-        <div class="tot-lbl">Totale</div>
+        <div class="tot-lbl" id="totLbl">Totale</div>
         <div class="tot-val" id="clientTotalText">0,00 €</div>
       </div>
       <button class="btn-send-order" id="btnSendOrder" onclick="submitClientOrder()" disabled>
@@ -1280,7 +1284,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v37)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v38)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1798,6 +1802,53 @@
     }
     let clientTable = 1;
     let clientCart = {};
+
+    let clientLang = localStorage.getItem("clientLang") || "";
+    const I18N = {
+      it: { table:"Tavolo", takeaway:"Asporto", total:"Totale", send:"Invia ordine", name:"Il tuo nome (obbligatorio)", nameWaiter:"Nome del cliente (facoltativo)", nameTakeaway:"Nome cliente asporto (obbligatorio)",
+        note:"📝 Note: senza zucchero, cottura media, allergie...", gluten:"Senza glutine", lactose:"Senza lattosio", allergy:"⚠️ Allergia...",
+        received:"Ordine ricevuto!", bring:"Lo portiamo al tavolo", again:"Invia un altro ordine",
+        multi:"Siete in più persone? Ognuno può inviare il proprio ordine: arrivano separati, numerati per il cameriere.",
+        pending:"⏳ Connessione assente: ordine salvato sul telefono, partirà da solo appena torna la rete. Non chiudere la pagina.",
+        soldOut:"ESAURITO", soldOutToast:"Prodotto esaurito", writeName:"Scrivi il tuo nome per inviare l'ordine",
+        dup:"Hai appena inviato lo stesso ordine. Vuoi inviarlo di nuovo?" },
+      en: { table:"Table", takeaway:"Takeaway", total:"Total", send:"Send order", name:"Your name (required)", nameWaiter:"Customer name (optional)", nameTakeaway:"Takeaway customer name (required)",
+        note:"📝 Notes: no sugar, medium rare, allergies...", gluten:"Gluten-free", lactose:"Lactose-free", allergy:"⚠️ Allergy...",
+        received:"Order received!", bring:"We will bring it to table", again:"Send another order",
+        multi:"More than one person? Each of you can send your own order: they arrive separately, numbered for the waiter.",
+        pending:"⏳ No connection: order saved on your phone, it will send itself when the network returns. Do not close this page.",
+        soldOut:"SOLD OUT", soldOutToast:"Sold out", writeName:"Write your name to send the order",
+        dup:"You just sent the same order. Send it again?" }
+    };
+    const CAT_EN = { "Caffetteria":"Coffee", "Bevande":"Drinks", "Bibite":"Soft drinks", "Vini":"Wines", "Birre":"Beers", "Cucina":"Kitchen", "Primi":"Pasta & first courses", "Secondi":"Main courses", "Contorni":"Sides", "Dolci":"Desserts", "Panini":"Sandwiches", "Pizza":"Pizza", "Antipasti":"Starters", "Insalate":"Salads", "Colazione":"Breakfast", "Aperitivi":"Aperitifs", "Cocktail":"Cocktails", "Alcolici":"Spirits", "Gelati":"Ice cream", "Snack":"Snacks" };
+    function effLang() {
+      if (!clientLang) clientLang = (isClientQrSession && !(navigator.language || "it").toLowerCase().startsWith("it")) ? "en" : "it";
+      return clientLang;
+    }
+    function tr(k) { return I18N[effLang()][k] || I18N.it[k] || k; }
+    function setClientLang(l) { clientLang = l; localStorage.setItem("clientLang", l); renderClientView(); }
+    function applyClientLang() {
+      const l = effLang();
+      document.querySelectorAll(".lang-btn").forEach((b) => {
+        const on = b.dataset.lang === l;
+        b.style.background = on ? "var(--green)" : "transparent";
+        b.style.color = on ? "#0b0e14" : "inherit";
+        b.style.borderColor = on ? "var(--green)" : "var(--card-border)";
+      });
+      const set = (id, txt) => { const e = document.getElementById(id); if (e) e.textContent = txt; };
+      set("confReceived", tr("received"));
+      set("confBring", tr("bring"));
+      set("confMulti", tr("multi"));
+      set("confirmedPendingNote", tr("pending"));
+      set("btnOrderAgain", tr("again"));
+      set("chipGluten", tr("gluten"));
+      set("chipLactose", tr("lactose"));
+      set("chipAllergy", tr("allergy"));
+      set("totLbl", tr("total"));
+      set("btnSendOrder", tr("send"));
+      const note = document.getElementById("orderNoteInput"); if (note) note.placeholder = tr("note");
+    }
+
     let clientOrderingAgain = false;
     let waiterOrderMode = false;
     let takeawayMode = false;
@@ -2733,7 +2784,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v37";
+    const APP_VER = "v38";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
@@ -2927,12 +2978,13 @@
     }
 
     function renderClientView() {
+      applyClientLang();
       ensureValidClientTable();
       document.getElementById("waiterOrderBanner").style.display = waiterOrderMode ? "flex" : "none";
       document.getElementById("waiterBannerText").textContent = takeawayMode
         ? `🛍️ ASPORTO ${takeawayDraft.name} • ritiro ${takeawayDraft.pickupTime}`
         : "👤 Ordine preso dal cameriere";
-      document.getElementById("clientHeroLabel").textContent = takeawayMode ? "Asporto" : "Tavolo";
+      document.getElementById("clientHeroLabel").textContent = takeawayMode ? tr("takeaway") : tr("table");
       document.getElementById("clientTableNum").textContent = takeawayMode ? takeawayDraft.pickupTime : clientTable;
       document.getElementById("confirmedTableNum").textContent = clientTable;
 
@@ -2974,7 +3026,7 @@
       confirmedBox.classList.remove("visible");
       catalogContainer.style.display = "block";
       nameRow.style.display = "block";
-      document.getElementById("clientNameInput").placeholder = takeawayMode ? "Nome cliente asporto (obbligatorio)" : (waiterOrderMode ? "Nome del cliente (facoltativo)" : "Il tuo nome (obbligatorio)");
+      document.getElementById("clientNameInput").placeholder = takeawayMode ? tr("nameTakeaway") : (waiterOrderMode ? tr("nameWaiter") : tr("name"));
       if (currentActiveTab === "cliente") {
         bottomBar.classList.add("visible");
       } else {
@@ -2988,7 +3040,7 @@
         const themeIdx = catIndex % 5;
         const banner = document.createElement("div");
         banner.className = `client-cat-banner cat-theme-${themeIdx}`;
-        banner.innerHTML = `<span>${escHtml(cat)}</span>`;
+        banner.innerHTML = `<span>${escHtml(effLang() === "en" && CAT_EN[cat] ? CAT_EN[cat] : cat)}</span>`;
         catalogContainer.appendChild(banner);
 
         appState.products
@@ -3002,7 +3054,7 @@
             if (soldOut) card.style.opacity = "0.45";
             card.innerHTML = `
               <div class="prod-details">
-                <div class="prod-title">${escHtml(prod.name)}${soldOut ? ' <span style="background:#e5483a; color:#fff; font-size:0.72rem; font-weight:900; padding:2px 8px; border-radius:999px; vertical-align:middle;">ESAURITO</span>' : ""}</div>
+                <div class="prod-title">${escHtml(prod.name)}${soldOut ? ' <span style="background:#e5483a; color:#fff; font-size:0.72rem; font-weight:900; padding:2px 8px; border-radius:999px; vertical-align:middle;">${tr("soldOut")}</span>' : ""}</div>
                 <div class="prod-price">${prod.price.toFixed(2).replace(".", ",")} €${(!isClientQrSession && (waiterOrderMode || takeawayMode)) ? ` <button onclick="toggleSoldOut('${prod.id}')" style="margin-left:8px;padding:4px 10px;border-radius:999px;border:1px solid ${soldOut ? "var(--green)" : "#e5483a"};background:transparent;color:${soldOut ? "var(--green)" : "#e5483a"};font-weight:800;font-size:0.78rem;cursor:pointer;">${soldOut ? "✅ Rimetti disponibile" : "🚫 Segna esaurito"}</button>` : ""}</div>
               </div>
               <div class="stepper-group">
@@ -3025,7 +3077,7 @@
 
     function updateClientQty(prodId, delta) {
       const prod = appState.products.find((p) => p.id === prodId);
-      if (prod && prod.soldOut) { showToast("Prodotto esaurito"); return; }
+      if (prod && prod.soldOut) { showToast(tr("soldOutToast")); return; }
       const current = clientCart[prodId] || 0;
       const next = Math.max(0, current + delta);
       if (next === 0) {
@@ -3115,7 +3167,7 @@
       const nameInput = document.getElementById("clientNameInput");
       const customerName = nameInput.value.trim().slice(0, 30);
       if ((!waiterOrderMode || takeawayMode) && !customerName) {
-        showToast("Scrivi il tuo nome per inviare l'ordine");
+        showToast(tr("writeName"));
         nameInput.scrollIntoView({ behavior: "smooth", block: "center" });
         nameInput.focus();
         return;
@@ -3123,7 +3175,7 @@
 
       const sig = items.map((i) => i.name + "x" + i.qty).sort().join("|") + "@" + (takeawayMode ? "asporto-" + customerName + "-" + takeawayDraft.pickupTime : clientTable);
       if (lastOrderSig && lastOrderSig.sig === sig && Date.now() - lastOrderSig.ts < 90000) {
-        if (!confirm("Hai appena inviato lo stesso ordine. Vuoi inviarlo di nuovo?")) return;
+        if (!confirm(tr("dup"))) return;
       }
       isSendingOrder = true;
       lastOrderSig = { sig, ts: Date.now() };
