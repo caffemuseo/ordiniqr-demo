@@ -1212,7 +1212,7 @@
     <button class="btn-wakelock" id="btnWakeLock" onclick="toggleWakeLock()" title="Impedisce allo schermo di spegnersi">
       ☀️ Schermo ON
     </button>
-    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v39</span>
+    <span style="font-size:0.7rem; font-weight:800; color:var(--text-muted); padding:0 4px; white-space:nowrap;">v40</span>
   </nav>
 
   <!-- 1. PAGINA CLIENTE -->
@@ -1284,7 +1284,7 @@
   <!-- 2. PAGINA ADMIN -->
   <section id="view-gestore" class="view-section">
     <div class="no-print" style="display:flex; justify-content:space-between; align-items:center;">
-      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v39)</span></h1>
+      <h1 class="page-big-title">Admin <span style="font-size:0.85rem; font-weight:800; color:var(--accent); vertical-align:middle;">(v40)</span></h1>
       <button class="btn-del" onclick="logoutGestore()">Blocca</button>
     </div>
 
@@ -1987,7 +1987,7 @@
     window.addEventListener("online", () => flushPendingOrders());
     setInterval(() => flushPendingOrders(), 15000);
 
-    let licenseState = { loaded: false, exists: false, expiresAt: 0, maxTables: 6, name: "" };
+    let licenseState = { loaded: false, exists: false, expiresAt: 0, maxTables: 6, name: "", host: "" };
     let serverOffset = 0;
 
     function demoNow() {
@@ -2000,6 +2000,13 @@
       const ov = document.getElementById("demoExpiredOverlay");
       const msg = document.getElementById("demoExpiredMsg");
       const left = licenseState.expiresAt - demoNow();
+      const hostOk = !licenseState.host || ["localhost", "127.0.0.1", ""].includes(location.hostname) || location.hostname === licenseState.host || location.hostname.endsWith("." + licenseState.host);
+      if (licenseState.exists && left > 0 && !hostOk) {
+        ov.style.display = "flex";
+        banner.style.display = "none";
+        msg.textContent = isClientQrSession ? "Ordinazione momentaneamente non disponibile. Chiedi al cameriere." : "Demo non valida su questo indirizzo. " + DEMO_CONTACT;
+        return;
+      }
       if (!licenseState.exists || left <= 0) {
         ov.style.display = "flex";
         banner.style.display = "none";
@@ -2290,7 +2297,7 @@
         });
         db.ref("licenses/" + demoCode).on("value", (snap) => {
           const v = snap.val() || {};
-          licenseState = { loaded: true, exists: snap.exists(), expiresAt: Number(v.expiresAt) || 0, maxTables: Number(v.maxTables) || 6, name: v.name || "" };
+          licenseState = { loaded: true, exists: snap.exists(), expiresAt: Number(v.expiresAt) || 0, maxTables: Number(v.maxTables) || 6, name: v.name || "", host: (v.host || "").toLowerCase() };
           if (licenseState.name && !appState.venueName) {
             appState.venueName = licenseState.name;
           }
@@ -2823,7 +2830,7 @@
       alert("Il PIN staff si cambia da Firebase: Authentication > Utenti > elimina l\'utente staff e ricrealo con il nuovo PIN di 6 cifre.");
     }
 
-    const APP_VER = "v39";
+    const APP_VER = "v40";
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.addEventListener("load", async () => {
         try {
